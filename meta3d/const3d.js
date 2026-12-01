@@ -67,12 +67,25 @@ function montar2(el, opt) {
     pos.forEach((p, i) => { const d = pos.map((q, j) => [p.distanceTo(q), j]).sort((a, b) => a[0] - b[0]).slice(1, 3);
       d.forEach(([, j]) => { if (j > i) { const curva = new THREE.QuadraticBezierCurve3(p, p.clone().add(pos[j]).multiplyScalar(.6), pos[j]); mundo.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(curva.getPoints(30)), new THREE.LineBasicMaterial({ color: '#22d3ee', transparent: true, opacity: .5, blending: THREE.AdditiveBlending, depthWrite: false }))); } }); });
   }
-  if (modo === 'C') { // galáxia de código
-    const P = [], CC = [], col = new THREE.Color();
-    for (let i = 0; i < 2600; i++) { const braco = i % 2, f = Math.random(), a = f * 7 + braco * Math.PI, r = 6 + f * 50, esp = (1 - f * .6) * 4;
-      P.push(Math.cos(a) * r + (Math.random() - .5) * esp, (Math.random() - .5) * 2.5, Math.sin(a) * r + (Math.random() - .5) * esp); col.set(VS[i % VS.length]); CC.push(col.r, col.g, col.b); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(CC, 3));
-    mundo.add(new THREE.Points(g, new THREE.PointsMaterial({ size: 1.1, map: bTex, vertexColors: true, transparent: true, opacity: .85, blending: THREE.AdditiveBlending, depthWrite: false })));
+  if (modo === 'C') { // galáxia de código: os braços são fitas de código (cores do VS Code) escorrendo para o centro
+    const tx = codigoTex(); tx.wrapS = THREE.RepeatWrapping;
+    const fitaMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+      uniforms: { map: { value: tx }, off: { value: 0 } },
+      vertexShader: 'varying vec2 vUv; varying float vF; attribute float f; void main(){ vUv = uv; vF = f; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+      fragmentShader: 'uniform sampler2D map; uniform float off; varying vec2 vUv; varying float vF; void main(){ vec4 c = texture2D(map, vec2(vUv.x + off, vUv.y)); float m = smoothstep(0., .15, vF)*(1. - smoothstep(.85, 1., vF)); float a = c.a*m*(.75 + .25*vF); vec3 cc = c.rgb/max(c.a,.001)*1.35; gl_FragColor = vec4(cc*a, a); }' });
+    for (let braco = 0; braco < 2; braco++) {
+      const N = 420, P = [], UV = [], F = [], I = []; let comp = 0, ant = null;
+      for (let k = 0; k <= N; k++) { const f = k / N, a = f * 7 + braco * Math.PI, r = 6 + f * 39, c = new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r);
+        const tg = new THREE.Vector3(-Math.sin(a) * r + Math.cos(a) * 39 / 7, 0, Math.cos(a) * r + Math.sin(a) * 39 / 7).normalize(), nrm = new THREE.Vector3(-tg.z, 0, tg.x), w = 3.2 + f * 4.2;
+        if (ant) comp += c.distanceTo(ant); ant = c;
+        const u = comp / 105; P.push(c.x, w / 2, c.z, c.x, -w / 2, c.z); UV.push(u, 1, u, 0); F.push(f, f);
+        if (k) { const q = k * 2; I.push(q - 2, q - 1, q, q - 1, q + 1, q); } }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setAttribute('f', new THREE.Float32BufferAttribute(F, 1)); g.setIndex(I);
+      const fita = new THREE.Mesh(g, fitaMat); fita.renderOrder = 2; mundo.add(fita); }
+    mundo.userData.fita = fitaMat;
+    const P2 = []; for (let i = 0; i < 500; i++) { const f = Math.random(), a = f * 7 + (i % 2) * Math.PI + (Math.random() - .5) * .5, r = 6 + f * 39; P2.push(Math.cos(a) * r, (Math.random() - .5) * 3, Math.sin(a) * r); }
+    const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.Float32BufferAttribute(P2, 3));
+    mundo.add(new THREE.Points(g2, new THREE.PointsMaterial({ size: .6, map: bTex, color: '#5b9bff', transparent: true, opacity: .5, blending: THREE.AdditiveBlending, depthWrite: false })));
     const faixa = { mensal: [.08, .22], andamento: [.28, .55], teste: [.6, .7], prospectar: [.74, .98] }, grupos = {};
     C.forEach((c, i) => { (grupos[c.st] = grupos[c.st] || []).push(i); });
     C.forEach((c, i) => { const g = grupos[c.st], k = g.indexOf(i), [f0, f1] = faixa[c.st], f = g.length === 1 ? (f0 + f1) / 2 : f0 + (f1 - f0) * k / (g.length - 1);
@@ -91,7 +104,7 @@ function montar2(el, opt) {
   let ult = performance.now(), t0 = ult, vivo = true;
   const loop = a => { if (!vivo) return; const dt = Math.min(.05, (a - ult) / 1000); ult = a; const t = (a - t0) / 1000;
     if (!arr) { rot += vel + dt * (Math.PI * 2 / 60); vel *= .93; }
-    mundo.rotation.y = rot; if (mundo.userData.anel) mundo.userData.anel.offset.x -= dt * .01;
+    mundo.rotation.y = rot; if (mundo.userData.anel) mundo.userData.anel.offset.x -= dt * .01; if (mundo.userData.fita) mundo.userData.fita.uniforms.off.value += dt * .06;
     nos.forEach(n => { const w = n.position.clone().applyMatrix4(mundo.matrixWorld); const prof = THREE.MathUtils.clamp((w.z + 50) / 100, 0, 1); n.material.opacity = .45 + .55 * prof; const s = .82 + .3 * prof; n.scale.set(17 * s, 20 * s, 1); });
     nucleo.material.opacity = .75 + Math.sin(t * 1.2) * .15;
     renderer.render(cena, cam); requestAnimationFrame(loop); };
