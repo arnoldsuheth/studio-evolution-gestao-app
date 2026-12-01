@@ -126,7 +126,7 @@ document.addEventListener('click',e=>{const a=e.target.closest('[data-gx]');if(!
  else if(t==='msgs'){aberto='__msgs';render();scrollTo(0,0)}
  else if(t==='vermsg'){const tx=T(a.dataset.k,{name:'{nome}'},{url:'{link do app}'});const d=document.getElementById('gx-dlg');d.innerHTML=`<div class="gx-dh"><b>Mensagem padrão</b><button class="gx-ib" data-gx="fechadlg">${ic('fechar')}</button></div><pre>${esc(tx)}</pre><div class="gx-nb um"><a class="gx-b zap" href="https://wa.me/?text=${encodeURIComponent(tx)}" target="_blank" rel="noopener">${ic('zap')}<span>Enviar no WhatsApp</span></a></div>`;d.dataset.t=tx;d.showModal()}
  else if(t==='novo'||t==='form'||t==='editar'){window.dispatchEvent(new CustomEvent('gx-acao',{detail:{t,id:a.dataset.id}}))}});
-return {ativos(){return D.clients.filter(x=>PRO(x.data)).map(x=>info(Object.assign({id:x.id},x.data))).filter(i=>i.st!=='prospectar').length},carregar(d){D=d;render()},render,fechar(){aberto=null},modo(m){if(modo!==m){modo=m;aberto=null}},setResumo}})();
+return {projetosNoMes(ym){const P=D.payments.filter(p=>p.data.installment==='Primeira');return P.filter(p=>String(p.data.status==='Pago'?(p.data.paidAt||p.data.due):p.data.due||'').slice(0,7)===ym).length},mensalistas(){return D.clients.filter(x=>PRO(x.data)).map(x=>info(Object.assign({id:x.id},x.data))).filter(i=>i.st==='mensal').length},ativos(){return D.clients.filter(x=>PRO(x.data)).map(x=>info(Object.assign({id:x.id},x.data))).filter(i=>i.st!=='prospectar').length},carregar(d){D=d;render()},render,fechar(){aberto=null},modo(m){if(modo!==m){modo=m;aberto=null}},setResumo}})();
 
 /* ---------- ligação com a Gestão publicada (30/11/2026) ---------- */
 (function(){
@@ -161,12 +161,17 @@ return {ativos(){return D.clients.filter(x=>PRO(x.data)).map(x=>info(Object.assi
   if(!document.getElementById('gx-dlg')){var d=document.createElement('dialog');d.id='gx-dlg';document.body.appendChild(d)}
   GX.render()}
 
+ /* Meta do mês: R$ 600 (pedido do Arnold em 30/11). Troca só se ainda estiver no padrão antigo de R$ 1.500. */
+ try{var MK='gestao_metas_v1',mt=JSON.parse(localStorage.getItem(MK)||'{}');if(!localStorage.getItem('gx_meta600')){if(!mt.receber||mt.receber===150000){mt.receber=60000;localStorage.setItem(MK,JSON.stringify(mt))}localStorage.setItem('gx_meta600','1')}}catch(e){}
  /* ---- Meta 3D do Início (logo de vidro enchendo) ---- */
  var M3=null,M3pc=-1,M3carregando=false;
  function m3txt(){var w=document.getElementById('gx-meta');if(!w)return;var r=window.GX_RES||{},pc=r.pc||0,q=function(id,v){var e=w.querySelector('[data-m="'+id+'"]');if(e)e.textContent=v};
-  var n=0;try{n=GX.ativos()}catch(e){}q('cli',n);q('mens',r.mens||'—');q('falta',r.falta||'—');q('rec',r.receber||'—');q('pc',pc+'%');q('val',r.recebido||'—');q('de','de '+(r.meta||'—'));
+  /* metas por mês (pedido do Arnold): novembro/26 = 1 projeto fechado; dezembro/26 em diante = R$ 600 */
+  var hoje=new Date(),ym=hoje.getFullYear()+'-'+String(hoje.getMonth()+1).padStart(2,'0'),METAS={'2026-11':{proj:1}};
+  var mm=METAS[ym];if(mm&&mm.proj){var np=0;try{np=GX.projetosNoMes(ym)}catch(e){}r={pc:Math.round(np/mm.proj*100),recebido:np+(np===1?' projeto':' projetos'),meta:mm.proj+(mm.proj===1?' projeto':' projetos'),falta:Math.max(0,mm.proj-np)+'',receber:r.receber,mens:r.mens};pc=r.pc}
+  var n=0;try{n=GX.ativos()}catch(e){}q('cli',n);var nm=0;try{nm=GX.mensalistas()}catch(e){}q('mens',nm);q('falta',r.falta||'—');q('rec',r.receber||'—');q('pc',pc+'%');q('val',r.recebido||'—');q('de','de '+(r.meta||'—'));
   w.classList.toggle('full',pc>=100);
-  if(M3&&pc!==M3pc){M3pc=pc;M3.definir(pc/100,1600)}}
+  if(M3&&pc!==M3pc){M3pc=pc;M3.definir(pc/100,1600)}w.dataset.pc=pc}
  function meta3d(ini){var w=document.getElementById('gx-meta');
   if(!ini){if(w){if(M3){M3.parar();M3=null;M3pc=-1}w.remove()}return}
   var anel=document.querySelector('.page-content .hoje-anel');if(!anel)return;
@@ -175,7 +180,7 @@ return {ativos(){return D.clients.filter(x=>PRO(x.data)).map(x=>info(Object.assi
   m3txt();
   if(!M3&&!M3carregando){M3carregando=true;var r=window.GX_RES||{};
    import('./meta3d/meta3d.js?v=2').then(function(mod){M3carregando=false;var c=document.getElementById('gx-m3c');if(!c||M3)return;var lg=Math.min(360,(c.parentNode.clientWidth||340));
-    M3=window.GX_M3=mod.montar(c,{pc:(r.pc||0)/100,largura:lg,altura:Math.round(lg*.94),aoTocar:function(){var d=w.querySelector('.m3-dica');if(d)d.style.opacity=0}});M3pc=r.pc||0;document.body.classList.add('gx-m3ok')})
+    var pcIni=+(w.dataset.pc||r.pc||0);M3=window.GX_M3=mod.montar(c,{pc:pcIni/100,largura:lg,altura:Math.round(lg*.94),aoTocar:function(){var d=w.querySelector('.m3-dica');if(d)d.style.opacity=0}});M3pc=pcIni;document.body.classList.add('gx-m3ok')})
    .catch(function(e){M3carregando=false;console.warn('meta3d',e)})}}
  var tm=0;new MutationObserver(function(){clearTimeout(tm);tm=setTimeout(montar,40)}).observe(document.documentElement,{childList:true,subtree:true});
  window.GX_TAREFA=function(id){if(!dados||!hdr||!urlDados){alert('Os dados ainda estão carregando. Tente de novo em alguns segundos.');return}
