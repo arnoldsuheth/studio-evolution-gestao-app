@@ -19,19 +19,20 @@ let D={clients:[],projects:[],payments:[],tasks:[]},aba='andamento',busca='',abe
 /* ---------- textos padrão (iguais para todos; a saudação muda pelo horário) ---------- */
 function T(passo,c,p){const n=nomeC(c.name).split(' ')[0],link=(p&&p.url)||'',G=ola()+', '+n+'! Tudo bem?';
  const assina='\n\nStudio Evolution Tech';
+ /* 01/12 (Arnold): regra das 4 linhas: saudação, o que é, link e 1 pergunta. A explicação fica dentro do app (tour). */
  const tx={
-  form:`${G}\n\nAqui é o Arnold, do *Studio Evolution Tech*. Vamos criar o seu app? Preparei um formulário rápido, quase tudo de clique, para eu conhecer o que você precisa:\n${FORM}`+assina,
-  teste:`${G}\n\nSeu *Life Trail* está pronto para o teste de 3 dias.\n\n*Seu app:* ${link}\n\n*Para instalar:* abra o link no Safari (iPhone) ou no Chrome (Android), toque em Compartilhar e depois em "Adicionar à Tela de Início".\n\nUse à vontade e me conte o que achou. Se quiser mudar alguma coisa, é só me falar aqui.`+assina,
-  fimteste:`${G}\n\nHoje fecha o 3º dia de teste do seu Life Trail. Como foi? Se estiver tudo certo, te mando o documento com as condições para fecharmos. Se quiser algum ajuste antes, me fala que eu faço.`+assina,
-  contrato:`${G}\n\nQue bom que você gostou! Segue em anexo o *documento da contratação*, com tudo por escrito: valor, parcelas, datas, o mês de suporte grátis e o plano mensal depois dele.\n\nConfere e me diz se está tudo certo. Assim que o 1º pagamento cair, eu ativo a sua senha.`+assina,
-  senha:`${G}\n\nPagamento confirmado, muito obrigado! Seu Life Trail agora está *protegido com senha* e o projeto está concluído.\n\n*Seu app:* ${link}\n\nNo primeiro acesso, crie a sua senha e deixe marcado "Lembrar neste aparelho".`+assina,
-  manual:`${G}\n\n*Manual rápido do seu Life Trail*\n\n1. *Instalar:* abra ${link} no Safari e toque em Compartilhar > "Adicionar à Tela de Início".\n2. *Entrar:* use a sua senha (com "Lembrar neste aparelho" ele abre direto).\n3. *Início:* o aviso mostra a próxima tarefa. Toque em "Concluir" quando terminar.\n4. *Rotina:* cada bloco e hábito vira uma flor na árvore do dia.\n5. *Dúvida ou ajuste?* Me chama aqui.`+assina,
-  fimgratis:`${G}\n\nSeu mês de suporte grátis do Life Trail está terminando. Para continuar com ajustes, novidades e os dados guardados com segurança, os planos mensais são:\n\n*Essencial:* de R$${NB}59,90 por R$${NB}39,90 no Life Trail\n*Plus:* R$${NB}79,90\n*Pro:* R$${NB}129,90\n*Premium:* R$${NB}249,90 (tudo do plano Pro)\n\nFidelidade mínima de 6 meses. Qual combina mais com você?`+assina,
-  boasvindas:`${G}\n\nSeja muito bem-vinda ao plano mensal! Segue em anexo o contrato para assinar de graça pelo gov.br (assinador.iti.br). Me diz também qual o melhor dia do mês para o pagamento.`+assina,
-  parcela:`${G}\n\nPassando para lembrar, com carinho, que hoje vence a parcela do seu Life Trail. Qualquer coisa, estou por aqui.`+assina,
-  vence:`${G}\n\nPassando para lembrar, com carinho, que hoje vence a mensalidade do seu Life Trail. Qualquer coisa, estou por aqui.`+assina,
-  contato:`${G}\n\nPassando para saber como está o seu Life Trail. Está tudo funcionando bem? Se quiser alguma melhoria ou tiver uma ideia nova, me fala que eu vejo com carinho.`+assina,
-  prospecta:`${G}\n\nAqui é o Arnold, do *Studio Evolution Tech*. Faz um tempinho que conversamos sobre o seu projeto. Tenho novidades e condições especiais neste mês. Quer que eu te mostre?`+assina};
+  form:`${G}\nAqui é o Arnold, do *Studio Evolution Tech*. Vamos criar o seu app? É um formulário rápido, quase tudo de clique:\n${FORM}`,
+  teste:`${G}\nSeu *Life Trail* está pronto para o teste de 3 dias:\n${link}\nAbre no Safari, adiciona à Tela de Início e me conta o que achou!`,
+  fimteste:`${G}\nHoje fecha o teste do seu Life Trail. Gostou? Se sim, te mando as condições para fecharmos.`,
+  contrato:`${G}\nQue bom que gostou! Segue em anexo o documento com valor, parcelas e datas.\nConfere e me diz se está tudo certo?`,
+  senha:`${G}\nPagamento confirmado, obrigado! Seu app agora tem senha:\n${link}\nNo primeiro acesso, crie a senha e marque "Lembrar neste aparelho".`,
+  manual:`${G}\nO passo a passo do app fica em Perfil > Como usar o app. Ficou alguma dúvida?`,
+  fimgratis:`${G}\nSeu mês grátis está terminando. Para continuar: Essencial R$${NB}39,90 (de R$${NB}59,90), Plus R$${NB}79,90, Pro R$${NB}129,90 ou Premium R$${NB}249,90, fidelidade de 6 meses.\nQual combina mais com você?`,
+  boasvindas:`${G}\nBem-vinda ao plano mensal! Segue o contrato para assinar de graça pelo gov.br.\nQual o melhor dia do mês para o pagamento?`,
+  parcela:`${G}\nPassando para lembrar que hoje vence a parcela do seu Life Trail. Qualquer coisa, estou por aqui!`,
+  vence:`${G}\nPassando para lembrar que hoje vence a mensalidade do seu Life Trail. Qualquer coisa, estou por aqui!`,
+  contato:`${G}\nComo está o seu Life Trail? Quer alguma melhoria?`,
+  prospecta:`${G}\nAqui é o Arnold, do *Studio Evolution Tech*. Tenho condições especiais este mês para o seu app. Posso te mostrar?`};
  return tx[passo]||''}
 function zap(c,txt){const t=String(c.phone||'').replace(/\D/g,'');const num=t.length>=10?(t.startsWith('55')?t:'55'+t):'';return 'https://wa.me/'+num+'?text='+encodeURIComponent(txt)}
 /* ---------- situação de cada cliente ---------- */
