@@ -174,8 +174,8 @@ return {ativos(){return D.clients.filter(x=>PRO(x.data)).map(x=>info(Object.assi
   if(w.previousSibling!==anel)anel.parentNode.insertBefore(w,anel.nextSibling);
   m3txt();
   if(!M3&&!M3carregando){M3carregando=true;var r=window.GX_RES||{};
-   import('./meta3d/meta3d.js?v=1').then(function(mod){M3carregando=false;var c=document.getElementById('gx-m3c');if(!c||M3)return;var lg=Math.min(360,(c.parentNode.clientWidth||340));
-    M3=mod.montar(c,{pc:(r.pc||0)/100,largura:lg,altura:Math.round(lg*.94),aoTocar:function(){var d=w.querySelector('.m3-dica');if(d)d.style.opacity=0}});M3pc=r.pc||0;document.body.classList.add('gx-m3ok')})
+   import('./meta3d/meta3d.js?v=2').then(function(mod){M3carregando=false;var c=document.getElementById('gx-m3c');if(!c||M3)return;var lg=Math.min(360,(c.parentNode.clientWidth||340));
+    M3=window.GX_M3=mod.montar(c,{pc:(r.pc||0)/100,largura:lg,altura:Math.round(lg*.94),aoTocar:function(){var d=w.querySelector('.m3-dica');if(d)d.style.opacity=0}});M3pc=r.pc||0;document.body.classList.add('gx-m3ok')})
    .catch(function(e){M3carregando=false;console.warn('meta3d',e)})}}
  var tm=0;new MutationObserver(function(){clearTimeout(tm);tm=setTimeout(montar,40)}).observe(document.documentElement,{childList:true,subtree:true});
  window.GX_TAREFA=function(id){if(!dados||!hdr||!urlDados){alert('Os dados ainda estão carregando. Tente de novo em alguns segundos.');return}

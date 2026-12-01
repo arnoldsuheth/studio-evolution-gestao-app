@@ -173,13 +173,11 @@ export function montar(el, opt) {
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: 'uniform sampler2D map; uniform vec2 off; uniform float op; uniform float fx; uniform float fy; varying vec2 vUv; void main(){ vec4 c = texture2D(map, vUv + off); float m = smoothstep(0., fx, vUv.x)*smoothstep(1., 1.-fx, vUv.x)*smoothstep(0., fy, vUv.y)*smoothstep(1., 1.-fy, vUv.y); float a = c.a*m*op; vec3 cc = c.rgb/max(c.a,.001); cc = mix(vec3(dot(cc,vec3(.3,.59,.11))), cc, 1.5)*1.25; gl_FragColor = vec4(cc*a, a); }' });
   const cods = [];
-  // ao redor: uma faixa de código girando em volta da logo
-  { const tex = texCodigo(3, 2048, 128, 30); tex.repeat.set(1, 1); const m = codMat(tex, .85, .0, .2);
-    const cil = new THREE.Mesh(new THREE.CylinderGeometry(38, 38, 7, 96, 1, true), m); cil.position.y = 10; cil.rotation.z = .06; cil.renderOrder = 6; cena.add(cil); cods.push({ m, v: [.012, 0], cil });
-    const m2 = codMat(texCodigo(11, 2048, 128, 30), .6, .0, .2); const cil2 = new THREE.Mesh(new THREE.CylinderGeometry(41, 41, 6, 96, 1, true), m2); cil2.position.y = 44; cil2.rotation.z = -.06; cil2.renderOrder = 6; cena.add(cil2); cods.push({ m: m2, v: [-.009, 0] }); }
-  // na frente: colunas finas de código descendo, bem suaves
-  [[-38, .38], [36, .34]].forEach(([x, op], k) => { const m = codMat(texCodigo(5 + k * 4, 512, 1024, 24), op * 1.5, .2, .22);
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(22, 64), m); p.position.set(x, 27, 30); p.renderOrder = 10; cena.add(p); cods.push({ m, v: [0, .03 + k * .008] }); });
+  // ao redor: 3 anéis de código (embaixo, no meio e em cima) que giram separados da logo
+  const aneis = new THREE.Group(); cena.add(aneis);
+  [[10, 38, 7, .85, .012, .06, 3], [27, 43, 6.5, .7, -.01, -.03, 19], [44, 40, 6, .6, .009, -.06, 11]].forEach(([y, r, h, op, v, inc, seed]) => {
+    const m = codMat(texCodigo(seed, 2048, 128, 30), op, .0, .2);
+    const cil = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 96, 1, true), m); cil.position.y = y; cil.rotation.z = inc; cil.renderOrder = 6; aneis.add(cil); cods.push({ m, v: [v, 0] }); });
   function animaCodigo(dt) { cods.forEach(o => { o.m.uniforms.off.value.x += o.v[0] * dt; o.m.uniforms.off.value.y += o.v[1] * dt; }); }
 
   // estado
@@ -188,10 +186,13 @@ export function montar(el, opt) {
   const encher = { de: nivelPc, para: Math.min(alvo, 1), ini: t0 + 250, dur: opt.durEncher || 2600 };
   const ease = x => 1 - Math.pow(1 - x, 3), easeIO = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 
-  const cv2 = renderer.domElement;
-  cv2.addEventListener('pointerdown', e => { arrastando = true; xAnt = e.clientX; movido = 0; rotVel = 0; cv2.setPointerCapture(e.pointerId); cv2.style.cursor = 'grabbing'; });
-  cv2.addEventListener('pointermove', e => { if (!arrastando) return; const dx = e.clientX - xAnt; xAnt = e.clientX; movido += Math.abs(dx); rotBase += dx * .012; rotVel = dx * .012; giro = null; });
-  const solta = () => { if (!arrastando) return; arrastando = false; cv2.style.cursor = 'grab'; if (movido < 6) girar(); if (opt.aoTocar) opt.aoTocar(); };
+  const cv2 = renderer.domElement, raio = new THREE.Raycaster(), mira = new THREE.Vector2(), alvosLogo = [];
+  logo.traverse(o => { if (o.isMesh) alvosLogo.push(o); });
+  let anBase = 0, anVel = 0, anGiro = null, mexe = 'logo';
+  function tocouLogo(e) { const r = cv2.getBoundingClientRect(); mira.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); raio.setFromCamera(mira, cam); return raio.intersectObjects(alvosLogo, false).length > 0; }
+  cv2.addEventListener('pointerdown', e => { arrastando = true; xAnt = e.clientX; movido = 0; mexe = tocouLogo(e) ? 'logo' : 'aneis'; if (mexe === 'logo') rotVel = 0; else anVel = 0; cv2.setPointerCapture(e.pointerId); cv2.style.cursor = 'grabbing'; });
+  cv2.addEventListener('pointermove', e => { if (!arrastando) return; const dx = e.clientX - xAnt; xAnt = e.clientX; movido += Math.abs(dx); if (mexe === 'logo') { rotBase += dx * .012; rotVel = dx * .012; giro = null; } else { anBase += dx * .012; anVel = dx * .012; anGiro = null; } });
+  const solta = () => { if (!arrastando) return; arrastando = false; cv2.style.cursor = 'grab'; if (movido < 6) { if (mexe === 'logo') girar(); else anGiro = { de: anBase, ini: performance.now(), dur: 1500 }; } if (opt.aoTocar) opt.aoTocar(); };
   cv2.addEventListener('pointerup', solta); cv2.addEventListener('pointercancel', solta);
   function girar() { giro = { de: rotBase, ini: performance.now(), dur: 1500 }; }
 
@@ -220,10 +221,13 @@ export function montar(el, opt) {
     particulas.forEach(({ pts }, j) => { const A = pts.geometry.attributes.position.array; for (let q = 1; q < A.length; q += 3) { A[q] += dt * (1.2 + (q % 7) * .25); A[q - 1] += Math.sin(t * 1.3 + q) * dt * .4; if (A[q] > nivel) A[q] = .5; } pts.geometry.attributes.position.needsUpdate = true; });
     // giro e balanço
     if (giro) { const q = Math.min(1, (agora - giro.ini) / giro.dur); rotBase = giro.de + Math.PI * 2 * easeIO(q); if (q >= 1) giro = null; }
-    else if (!arrastando) { rotBase += rotVel; rotVel *= .93; }
+    else if (!(arrastando && mexe === 'logo')) { rotBase += rotVel; rotVel *= .93; }
     let ry = rotBase, rz = 0, py = 0;
     // giro bem leve e lento (hipnótico), parado enquanto você arrasta
-    if (!arrastando && !giro) rotBase += dt * (Math.PI * 2 / 48);
+    if (!(arrastando && mexe === 'logo') && !giro) rotBase += dt * (Math.PI * 2 / 48);
+    if (anGiro) { const q = Math.min(1, (agora - anGiro.ini) / anGiro.dur); anBase = anGiro.de - Math.PI * 2 * easeIO(q); if (q >= 1) anGiro = null; }
+    else if (!(arrastando && mexe === 'aneis')) { anBase += anVel; anVel *= .93; }
+    aneis.rotation.y = anBase;
     ry = rotBase;
     logo.rotation.set(0, ry, rz); logo.position.y = py; animaCodigo(dt);
     renderer.render(cena, cam);
@@ -232,6 +236,6 @@ export function montar(el, opt) {
   requestAnimationFrame(loop);
   return {
     definir(p, durMs) { alvo = p; encher.de = nivelPc; encher.para = Math.min(p, 1); encher.ini = performance.now(); encher.dur = durMs || 1800; festa = 0; fais.visible = false; },
-    girar, parar() { vivo = false; renderer.dispose(); },
+    estado() { return { logo: rotBase, aneis: anBase }; }, girar, parar() { vivo = false; renderer.dispose(); },
   };
 }
