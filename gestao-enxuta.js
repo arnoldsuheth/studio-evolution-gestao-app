@@ -178,15 +178,16 @@ return {constelacao(){return D.clients.filter(x=>PRO(x.data)).map(x=>{const c=Ob
   if(w.previousSibling!==anel)anel.parentNode.insertBefore(w,anel.nextSibling);
   m3txt();
   if(!M3&&!M3carregando&&glOk()){M3carregando=true;var r=window.GX_RES||{};
-   import('./meta3d/meta3d.js?v=2').then(function(mod){M3carregando=false;var c=document.getElementById('gx-m3c');if(!c||M3)return;var lg=Math.min(360,(c.parentNode.clientWidth||340));
+   import('./meta3d/meta3d.js?v=2').then(function(mod){M3carregando=false;var c=document.getElementById('gx-m3c');if(!c||M3)return;var lg=innerWidth>=1024?Math.max(380,Math.min(560,Math.round(innerHeight*.6))):Math.min(360,(c.parentNode.clientWidth||340));   /* 02/12: maior no computador */
     var pcIni=+(w.dataset.pc||r.pc||0);M3=window.GX_M3=mod.montar(c,{pc:pcIni/100,largura:lg,altura:Math.round(lg*.94),aoTocar:function(){var d=w.querySelector('.m3-dica');if(d)d.style.opacity=0}});M3pc=pcIni;var cv=c.querySelector('canvas');if(!cv||cv.width<80){m3Reset();return}document.body.classList.add('gx-m3ok');vigia(cv,m3Reset)})
    .catch(function(e){M3carregando=false;console.warn('meta3d',e)})}}
 
  /* 01/12 (Arnold): no iPhone o 3D pode se perder quando o app fica em segundo plano; aí remonta sozinho ou volta para o anel simples, sem quebrar a tela */
- function glOk(){try{var c=document.createElement('canvas');return !!(c.getContext('webgl2')||c.getContext('webgl'))}catch(e){return false}}
+ var GLOK=null;function glOk(){if(GLOK!==null)return GLOK;try{var c=document.createElement('canvas');var g=c.getContext('webgl2')||c.getContext('webgl');GLOK=!!g;try{var x=g&&g.getExtension('WEBGL_lose_context');if(x)x.loseContext()}catch(e){}}catch(e){GLOK=false}return GLOK}   /* 02/12: testa o 3D uma vez só e fecha o teste (antes abria uma tela 3D nova a cada chamada e o navegador derrubava o gráfico) */
  function vigia(cv,reset){cv.addEventListener('webglcontextlost',function(e){e.preventDefault();setTimeout(reset,250)},false)}
  function m3Reset(){try{if(M3)M3.parar()}catch(e){}M3=null;M3pc=-1;document.body.classList.remove('gx-m3ok');var c=document.getElementById('gx-m3c');if(c)c.innerHTML='';setTimeout(function(){try{meta3d(document.body.classList.contains('gx-ini'))}catch(e){}},400)}
  function ctReset(){try{if(CT)CT.parar()}catch(e){}CT=null;var c=document.getElementById('gx-ctc');if(c)c.innerHTML=''}
+ var GXpc=innerWidth>=1024,GXrt=0;addEventListener('resize',function(){clearTimeout(GXrt);GXrt=setTimeout(function(){var pc=innerWidth>=1024;if(pc===GXpc)return;GXpc=pc;m3Reset();ctReset();try{constelacao(document.body.classList.contains('gx-ini'))}catch(e){}},400)});
  document.addEventListener('visibilitychange',function(){if(document.hidden)return;[['gx-m3c',m3Reset],['gx-ctc',function(){ctReset();try{constelacao(document.body.classList.contains('gx-ini'))}catch(e){}}]].forEach(function(p){var cv=document.querySelector('#'+p[0]+' canvas');if(!cv)return;var gl=null;try{gl=cv.getContext('webgl2')||cv.getContext('webgl')}catch(e){}if(!gl||gl.isContextLost())p[1]()})});
  /* ---- Constelação de clientes (galáxia de código) embaixo do funil ---- */
  var CT=null,CTcar=false,CTsig='';
@@ -199,8 +200,8 @@ return {constelacao(){return D.clients.filter(x=>PRO(x.data)).map(x=>{const c=Ob
   if(CT&&sig!==CTsig){CT.parar();CT=null;var cc=document.getElementById('gx-ctc');if(cc)cc.innerHTML=''}
   if(CT||CTcar)return;CTsig=sig;CTcar=true;
   if(!glOk()){CTcar=false;w.classList.add('ct-off');return}
-  import('./meta3d/const3d.js?v=7').then(function(mod){CTcar=false;var c=document.getElementById('gx-ctc');if(!c||CT)return;var lg=Math.min(innerWidth>900?560:380,(w.clientWidth||350));
-   CT=mod.montar(c,{largura:lg,altura:Math.round(lg*.8),clientes:L});w.classList.remove('ct-off');var cv=c.querySelector('canvas');if(!cv||cv.width<80){ctReset();w.classList.add('ct-off');return}vigia(cv,ctReset)}).catch(function(e){CTcar=false;console.warn('const3d',e)})}
+  import('./meta3d/const3d.js?v=7').then(function(mod){CTcar=false;var c=document.getElementById('gx-ctc');if(!c||CT)return;var lg=innerWidth>=1024?Math.min(760,Math.round((innerWidth-280)*.62)):Math.min(380,(w.clientWidth||350));   /* 02/12: não depende da largura da caixa escondida */
+   CT=mod.montar(c,{largura:lg,altura:Math.round(lg*(innerWidth>=1024?.66:.8)),clientes:L});w.classList.remove('ct-off');var tent=0;(function espera(){var cv=c.querySelector('canvas');if(cv&&cv.width>=80){vigia(cv,ctReset);return}if(++tent>40){ctReset();w.classList.add('ct-off');return}setTimeout(espera,250)})()})   /* 02/12: espera as fotos dos clientes carregarem antes de conferir o desenho (até 10 s) */.catch(function(e){CTcar=false;console.warn('const3d',e)})}
  var tm=0;new MutationObserver(function(){clearTimeout(tm);tm=setTimeout(function(){montar();try{constelacao(document.body.classList.contains('gx-ini'))}catch(e){}},40)}).observe(document.documentElement,{childList:true,subtree:true});
  window.GX_TAREFA=function(id){if(!dados||!hdr||!urlDados){alert('Os dados ainda estão carregando. Tente de novo em alguns segundos.');return}
   var recs=JSON.parse(JSON.stringify(dados.records||[]));var r=recs.find(function(x){return x.id===id});if(!r)return;r.data.done=true;r.revision=(r.revision||0)+1;
@@ -282,3 +283,14 @@ return {constelacao(){return D.clients.filter(x=>PRO(x.data)).map(x=>{const c=Ob
 
 /* 01/12 (Arnold): ajustes do celular (abas, mês do financeiro, 3D) */
 (function(){var s=document.createElement('style');s.id='gx-css-0112';s.textContent="\n#gx-const.ct-off{display:none}\nbody.gx-m3ok #gx-meta{min-height:340px}\n#gx .gx-seg{grid-template-columns:1.3fr 1fr 1fr}\n#gx .gx-seg button{min-width:0;padding:0 6px;font-size:12px;gap:5px;overflow:hidden}\n#gx .gx-seg button b{font-size:10.5px;padding:1px 6px;flex:none}\n.toolbar-right{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:stretch}\n.toolbar-right>*{min-width:0;width:100%}\n.toolbar-right>button{grid-column:1/-1}\ninput.standalone-month{-webkit-appearance:none;appearance:none;display:flex;align-items:center;min-height:48px;height:48px;line-height:48px;padding:0 14px;text-align:left;box-sizing:border-box}\ninput.standalone-month::-webkit-date-and-time-value{text-align:left;margin:0;line-height:48px}\n";(document.head||document.documentElement).appendChild(s)})();
+
+/* 02/12 (Arnold): tela inicial no computador: 3D maiores, sem a barra de celular, fundo inteiro */
+(function(){if(document.getElementById('gx-css-0212'))return;var st=document.createElement('style');st.id='gx-css-0212';st.textContent=
+'html{background-color:#040a1c}'+
+'@media(min-width:1024px){'+
+'#gx-meta{max-width:660px}body.gx-m3ok #gx-meta{min-height:520px}'+
+'#gx-meta .m3-q b{font-size:21px}#gx-meta .m3-q small{font-size:10.5px}'+
+'#gx-meta .m3-rd b{font-size:46px}#gx-meta .m3-rd span{font-size:14px}#gx-meta .m3-dica{font-size:10px}'+
+'#gx-const{max-width:860px}#gx-const .ct-tit{font-size:13px}#gx-const .ct-leg{font-size:12.5px}'+
+'.dock-nav{display:none!important}}';
+document.head.appendChild(st)})();
