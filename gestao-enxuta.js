@@ -178,7 +178,7 @@ return {constelacao(){return D.clients.filter(x=>PRO(x.data)).map(x=>{const c=Ob
   if(w.previousSibling!==anel)anel.parentNode.insertBefore(w,anel.nextSibling);
   m3txt();
   if(!M3&&!M3carregando&&glOk()){M3carregando=true;var r=window.GX_RES||{};
-   import('./meta3d/meta3d.js?v=2').then(function(mod){M3carregando=false;var c=document.getElementById('gx-m3c');if(!c||M3)return;var lg=innerWidth>=1024?Math.max(380,Math.min(560,Math.round(innerHeight*.6))):Math.min(360,(c.parentNode.clientWidth||340));   /* 02/12: maior no computador */
+   import('./meta3d/meta3d.js?v=3').then(function(mod){M3carregando=false;var c=document.getElementById('gx-m3c');if(!c||M3)return;var lg=innerWidth>=1024?Math.max(380,Math.min(560,Math.round(innerHeight*.6))):Math.min(360,(c.parentNode.clientWidth||340));   /* 02/12: maior no computador */
     var pcIni=+(w.dataset.pc||r.pc||0);M3=window.GX_M3=mod.montar(c,{pc:pcIni/100,largura:lg,altura:Math.round(lg*.94),aoTocar:function(){var d=w.querySelector('.m3-dica');if(d)d.style.opacity=0}});M3pc=pcIni;var cv=c.querySelector('canvas');if(!cv||cv.width<80){m3Reset();return}document.body.classList.add('gx-m3ok');vigia(cv,m3Reset)})
    .catch(function(e){M3carregando=false;console.warn('meta3d',e)})}}
 
@@ -200,7 +200,7 @@ return {constelacao(){return D.clients.filter(x=>PRO(x.data)).map(x=>{const c=Ob
   if(CT&&sig!==CTsig){CT.parar();CT=null;var cc=document.getElementById('gx-ctc');if(cc)cc.innerHTML=''}
   if(CT||CTcar)return;CTsig=sig;CTcar=true;
   if(!glOk()){CTcar=false;w.classList.add('ct-off');return}
-  import('./meta3d/const3d.js?v=7').then(function(mod){CTcar=false;var c=document.getElementById('gx-ctc');if(!c||CT)return;var lg=innerWidth>=1024?Math.min(760,Math.round((innerWidth-280)*.62)):Math.min(380,(w.clientWidth||350));   /* 02/12: não depende da largura da caixa escondida */
+  import('./meta3d/const3d.js?v=8').then(function(mod){CTcar=false;var c=document.getElementById('gx-ctc');if(!c||CT)return;var lg=innerWidth>=1024?Math.min(760,Math.round((innerWidth-280)*.62)):Math.min(380,(w.clientWidth||350));   /* 02/12: não depende da largura da caixa escondida */
    CT=mod.montar(c,{largura:lg,altura:Math.round(lg*(innerWidth>=1024?.66:.8)),clientes:L});w.classList.remove('ct-off');var tent=0;(function espera(){var cv=c.querySelector('canvas');if(cv&&cv.width>=80){vigia(cv,ctReset);return}if(++tent>40){ctReset();w.classList.add('ct-off');return}setTimeout(espera,250)})()})   /* 02/12: espera as fotos dos clientes carregarem antes de conferir o desenho (até 10 s) */.catch(function(e){CTcar=false;console.warn('const3d',e)})}
  var tm=0;new MutationObserver(function(){clearTimeout(tm);tm=setTimeout(function(){montar();try{constelacao(document.body.classList.contains('gx-ini'))}catch(e){}},40)}).observe(document.documentElement,{childList:true,subtree:true});
  window.GX_TAREFA=function(id){if(!dados||!hdr||!urlDados){alert('Os dados ainda estão carregando. Tente de novo em alguns segundos.');return}

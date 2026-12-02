@@ -32,7 +32,7 @@ const BARRAS = [
 
 export function montar(el, opt) {
   const W = opt.largura || 300, H = opt.altura || 270;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);   // 02/12: mais leve
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: !!opt.captura });
   renderer.setPixelRatio(dpr); renderer.setSize(W, H);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -232,7 +232,9 @@ export function montar(el, opt) {
     logo.rotation.set(0, ry, rz); logo.position.y = py; animaCodigo(dt);
     renderer.render(cena, cam);
   }
-  let vivo = true; const loop = a => { if (!vivo) return; quadro(a); requestAnimationFrame(loop); };
+  let vivo = true, visivel = true, ultQ = 0; try { new IntersectionObserver(e => { visivel = e[0].isIntersecting; }).observe(renderer.domElement); } catch (e) {}
+  // 02/12: pausa fora da tela ou com a aba escondida e desenha no máximo 30 vezes por segundo (mais leve no PC e no celular)
+  const loop = a => { if (!vivo) return; if (!document.hidden && visivel && a - ultQ >= 32) { ultQ = a; quadro(a); } requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
   return {
     definir(p, durMs) { alvo = p; encher.de = nivelPc; encher.para = Math.min(p, 1); encher.ini = performance.now(); encher.dur = durMs || 1800; festa = 0; fais.visible = false; },

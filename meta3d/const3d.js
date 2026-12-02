@@ -40,7 +40,7 @@ export function montar(el, opt) {
 function montar2(el, opt) {
   const W = opt.largura || 350, H = opt.altura || 330, modo = opt.modo || 'A';
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: !!opt.captura });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.setSize(W, H); renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5)); renderer.setSize(W, H); renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.domElement.style.cssText = `width:${W}px;height:${H}px;display:block;touch-action:pan-y;cursor:grab`; el.appendChild(renderer.domElement);
   const cena = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, W / H, 1, 800);
   cam.position.set(0, modo === 'C' ? 92 : 34, modo === 'C' ? 128 : (modo === 'A' ? 175 : 150)); cam.lookAt(0, 0, 0);
@@ -101,8 +101,9 @@ function montar2(el, opt) {
   cv.addEventListener('pointerdown', e => { arr = true; xa = e.clientX; cv.setPointerCapture(e.pointerId); });
   cv.addEventListener('pointermove', e => { if (!arr) return; const dx = e.clientX - xa; xa = e.clientX; rot += dx * .01; vel = dx * .01; });
   cv.addEventListener('pointerup', () => arr = false);
-  let ult = performance.now(), t0 = ult, vivo = true;
-  const loop = a => { if (!vivo) return; const dt = Math.min(.05, (a - ult) / 1000); ult = a; const t = (a - t0) / 1000;
+  let ult = performance.now(), t0 = ult, vivo = true, visivel = true, ultQ = 0; try { new IntersectionObserver(e => { visivel = e[0].isIntersecting; }).observe(renderer.domElement); } catch (e) {}
+  // 02/12: pausa fora da tela ou com a aba escondida e desenha no máximo 30 vezes por segundo
+  const loop = a => { if (!vivo) return; if (document.hidden || !visivel || a - ultQ < 32) { requestAnimationFrame(loop); return; } ultQ = a; const dt = Math.min(.05, (a - ult) / 1000); ult = a; const t = (a - t0) / 1000;
     if (!arr) { rot += vel + dt * (Math.PI * 2 / 60); vel *= .93; }
     mundo.rotation.y = rot; if (mundo.userData.anel) mundo.userData.anel.offset.x -= dt * .01; if (mundo.userData.fita) mundo.userData.fita.uniforms.off.value += dt * .06;
     nos.forEach(n => { const w = n.position.clone().applyMatrix4(mundo.matrixWorld); const prof = THREE.MathUtils.clamp((w.z + 50) / 100, 0, 1); n.material.opacity = .45 + .55 * prof; const s = .82 + .3 * prof; n.scale.set(17 * s, 20 * s, 1); });
