@@ -2,7 +2,7 @@
 import * as THREE from './vendor/three.module.min.js';
 // aceita img (Image) ou ic (endereço do ícone); sem ícone usa a logo do Studio
 
-const COR = { mensal: '#5eead4', andamento: '#22d3ee', teste: '#a78bfa', prospectar: '#64748b' };
+const COR = { mensal: '#5eead4', andamento: '#22d3ee', teste: '#a78bfa', prospectar: '#64748b', meu: '#f59e0b' };
 const VS = ['#C586C0', '#569CD6', '#DCDCAA', '#CE9178', '#B5CEA8', '#9CDCFE', '#4EC9B0'];
 
 function cartao(img, nome, cor) { // ícone real arredondado + nome embaixo
@@ -43,7 +43,7 @@ function montar2(el, opt) {
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5)); renderer.setSize(W, H); renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.domElement.style.cssText = `width:${W}px;height:${H}px;display:block;touch-action:pan-y;cursor:grab`; el.appendChild(renderer.domElement);
   const cena = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, W / H, 1, 800);
-  cam.position.set(0, modo === 'C' ? 92 : 34, modo === 'C' ? 128 : (modo === 'A' ? 175 : 150)); cam.lookAt(0, 0, 0);
+  cam.position.set(0, modo === 'C' ? 92 : 34, modo === 'C' ? 128 : (modo === 'A' ? 175 : 150)); cam.lookAt(0, 0, 0); if (modo === 'C' && W / H < 1.3) cam.position.multiplyScalar(1.3 / (W / H) * .92); // 02/12 noite: tela mais quadrada (celular) afasta a câmera para nenhum projeto ficar cortado
   const mundo = new THREE.Group(); cena.add(mundo);
   const bTex = brilhoTex();
   // núcleo central
@@ -51,7 +51,7 @@ function montar2(el, opt) {
   const nucleo2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: bTex, color: '#ffffff', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); nucleo2.scale.set(7, 7, 1); cena.add(nucleo2);
   const linhaMat = new THREE.LineBasicMaterial({ color: '#3b82f6', transparent: true, opacity: .35, blending: THREE.AdditiveBlending, depthWrite: false });
   const nos = [], pos = [];
-  const C = opt.clientes;
+  const C = opt.clientes, ESC = C.length > 14 ? .86 : 1;
   if (modo === 'A') { // órbita inclinada com anel de código como trilho
     C.forEach((c, i) => { const a = i / C.length * Math.PI * 2; pos.push(new THREE.Vector3(Math.cos(a) * 44, 0, Math.sin(a) * 44)); });
     const tx = codigoTex(); tx.repeat.set(2, 1);
@@ -86,27 +86,30 @@ function montar2(el, opt) {
     const P2 = []; for (let i = 0; i < 500; i++) { const f = Math.random(), a = f * 7 + (i % 2) * Math.PI + (Math.random() - .5) * .5, r = 6 + f * 39; P2.push(Math.cos(a) * r, (Math.random() - .5) * 3, Math.sin(a) * r); }
     const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.Float32BufferAttribute(P2, 3));
     mundo.add(new THREE.Points(g2, new THREE.PointsMaterial({ size: .6, map: bTex, color: '#5b9bff', transparent: true, opacity: .5, blending: THREE.AdditiveBlending, depthWrite: false })));
-    const faixa = { mensal: [.08, .22], andamento: [.28, .55], teste: [.6, .7], prospectar: [.74, .98] }, grupos = {};
+    const faixa = { mensal: [.08, .22], andamento: [.28, .55], teste: [.6, .7], prospectar: [.74, .98], meu: [.1, .98] }, grupos = {};
     C.forEach((c, i) => { (grupos[c.st] = grupos[c.st] || []).push(i); });
     C.forEach((c, i) => { const g = grupos[c.st], k = g.indexOf(i), [f0, f1] = faixa[c.st], f = g.length === 1 ? (f0 + f1) / 2 : f0 + (f1 - f0) * k / (g.length - 1);
-      const braco = (k + (c.st === 'andamento' ? 1 : 0)) % 2, a = f * 7 + braco * Math.PI, r = 6 + f * 39; pos.push(new THREE.Vector3(Math.cos(a) * r, 3, Math.sin(a) * r)); });
+      const meu = c.st === 'meu', braco = (k + (c.st === 'andamento' || meu ? 1 : 0)) % 2, a = f * 7 + braco * Math.PI + (meu ? .55 : 0), r = 6 + f * 39; pos.push(new THREE.Vector3(Math.cos(a) * r, meu ? -11 : 6, Math.sin(a) * r)); });
   }
   C.forEach((c, i) => { const cor = COR[c.st];
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cartao(c.img, c.nome, cor), transparent: true, depthWrite: false })); sp.scale.set(17, 20, 1); sp.position.copy(pos[i]); sp.renderOrder = 10; mundo.add(sp); nos.push(sp);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cartao(c.img, c.nome, cor), transparent: true, depthWrite: false })); sp.scale.set(17 * ESC, 20 * ESC, 1); sp.position.copy(pos[i]); sp.renderOrder = 10; mundo.add(sp); nos.push(sp);
     if (modo !== 'B') { const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), pos[i]]), linhaMat); mundo.add(l); }
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: bTex, color: cor, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: .5 })); halo.scale.set(20, 20, 1); halo.position.copy(pos[i]); mundo.add(halo);
   });
   // giro lento + arrastar
   let rot = 0, vel = 0, arr = false, xa = 0; const cv = renderer.domElement;
-  cv.addEventListener('pointerdown', e => { arr = true; xa = e.clientX; cv.setPointerCapture(e.pointerId); });
+  let x0 = 0, y0 = 0; const ray = new THREE.Raycaster(), pt = new THREE.Vector2();
+  cv.addEventListener('pointerdown', e => { arr = true; xa = e.clientX; x0 = e.clientX; y0 = e.clientY; cv.setPointerCapture(e.pointerId); });
   cv.addEventListener('pointermove', e => { if (!arr) return; const dx = e.clientX - xa; xa = e.clientX; rot += dx * .01; vel = dx * .01; });
-  cv.addEventListener('pointerup', () => arr = false);
+  cv.addEventListener('pointerup', e => { arr = false; if (!opt.aoTocar || Math.hypot(e.clientX - x0, e.clientY - y0) > 8) return; // 02/12 noite: toque (sem arrastar) abre o projeto
+    const b = cv.getBoundingClientRect(); pt.set((e.clientX - b.left) / b.width * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1); ray.setFromCamera(pt, cam);
+    const hit = ray.intersectObjects(nos, false)[0]; if (hit) { const i = nos.indexOf(hit.object); if (i > -1) opt.aoTocar(C[i]); } });
   let ult = performance.now(), t0 = ult, vivo = true, visivel = true, ultQ = 0; try { new IntersectionObserver(e => { visivel = e[0].isIntersecting; }).observe(renderer.domElement); } catch (e) {}
   // 02/12: pausa fora da tela ou com a aba escondida e desenha no máximo 30 vezes por segundo
   const loop = a => { if (!vivo) return; if (document.hidden || !visivel || a - ultQ < 32) { requestAnimationFrame(loop); return; } ultQ = a; const dt = Math.min(.05, (a - ult) / 1000); ult = a; const t = (a - t0) / 1000;
     if (!arr) { rot += vel + dt * (Math.PI * 2 / 60); vel *= .93; }
     mundo.rotation.y = rot; if (mundo.userData.anel) mundo.userData.anel.offset.x -= dt * .01; if (mundo.userData.fita) mundo.userData.fita.uniforms.off.value += dt * .06;
-    nos.forEach(n => { const w = n.position.clone().applyMatrix4(mundo.matrixWorld); const prof = THREE.MathUtils.clamp((w.z + 50) / 100, 0, 1); n.material.opacity = .45 + .55 * prof; const s = .82 + .3 * prof; n.scale.set(17 * s, 20 * s, 1); });
+    nos.forEach(n => { const w = n.position.clone().applyMatrix4(mundo.matrixWorld); const prof = THREE.MathUtils.clamp((w.z + 50) / 100, 0, 1); n.material.opacity = .45 + .55 * prof; const s = .82 + .3 * prof; n.scale.set(17 * s * ESC, 20 * s * ESC, 1); });
     nucleo.material.opacity = .75 + Math.sin(t * 1.2) * .15;
     renderer.render(cena, cam); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);

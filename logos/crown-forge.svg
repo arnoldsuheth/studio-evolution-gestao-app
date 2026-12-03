@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" rx="44" fill="#071726"/>
+<circle cx="100" cy="100" r="84" fill="none" stroke="url(#lgR)" stroke-width="6"/><circle cx="100" cy="100" r="71" fill="none" stroke="#3ad8ff" stroke-opacity=".35" stroke-width="2" stroke-dasharray="3 6"/>
+<g><polygon points="100,6 110,16 100,26 90,16" fill="#ff4d6d"/><polygon points="100,6 110,16 100,26 90,16" fill="#ff8a4c" transform="rotate(40 100 100)"/><polygon points="100,6 110,16 100,26 90,16" fill="#ffd76a" transform="rotate(80 100 100)"/><polygon points="100,6 110,16 100,26 90,16" fill="#57e389" transform="rotate(120 100 100)"/><polygon points="100,6 110,16 100,26 90,16" fill="#3ad8ff" transform="rotate(160 100 100)"/><polygon points="100,6 110,16 100,26 90,16" fill="#1b6cff" transform="rotate(200 100 100)"/><polygon points="100,6 110,16 100,26 90,16" fill="#b48cff" transform="rotate(240 100 100)"/><polygon points="100,6 110,16 100,26 90,16" fill="#ff7ad9" transform="rotate(280 100 100)"/><polygon points="100,6 110,16 100,26 90,16" fill="#ffffff" transform="rotate(320 100 100)"/></g>
+<g transform="translate(43,64) scale(.66)">
+<polygon points="6,30 6,96 40,70" fill="#d6f6ff"/><polygon points="6,96 40,96 40,70" fill="#5fd3ff"/><polygon points="40,70 40,96 86,96" fill="#2a9df4"/>
+<polygon points="40,70 86,6 86,96" fill="#f2fdff"/><polygon points="86,6 132,70 86,96" fill="#8fe3ff"/><polygon points="132,70 86,96 132,96" fill="#1f7fd6"/>
+<polygon points="132,70 132,96 166,96" fill="#5fd3ff"/><polygon points="132,70 166,30 166,96" fill="#bff1ff"/>
+<polygon points="0,96 172,96 0,120" fill="#e3ecf4"/><polygon points="172,96 172,120 0,120" fill="#8a9bb0"/>
+<polygon points="86,100 96,108 86,116 76,108" fill="#3ad8ff"/><polygon points="40,102 46,108 40,114 34,108" fill="#b48cff"/><polygon points="132,102 138,108 132,114 126,108" fill="#57e389"/>
+<polygon points="6,18 12,26 6,34 0,26" fill="#3ad8ff"/><polygon points="86,-8 93,1 86,10 79,1" fill="#fff"/><polygon points="166,18 172,26 166,34 160,26" fill="#3ad8ff"/>
+<path d="M86 8 L78 44 L92 62 L80 96" stroke="#0b2236" stroke-opacity=".55" stroke-width="2.6" fill="none" stroke-linejoin="round"/></g>
+<defs><linearGradient id="lgR" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e6fbff"/><stop offset="1" stop-color="#1b6cff"/></linearGradient></defs></svg>
