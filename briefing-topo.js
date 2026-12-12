@@ -26,7 +26,7 @@
     var el=document.createElement('section');el.className='card share-modal bt-card';el.id='briefingTopo';el.setAttribute('aria-labelledby','btTitle');
     el.innerHTML='<div class="share-intro"><span class="share-icon">'+ic.chat+'</span><div><p class="eyebrow">1º PASSO · ANTES DOS VALORES</p><h2 id="btTitle">Enviar formulário ao cliente</h2></div></div>'+
      '<div class="bt-grid"><label class="form-field" for="btType">Qual briefing deseja enviar?<select id="btType"><option value="sites">Criação de sites</option><option value="life">Life Trail — rotina e organização</option><option value="followup">Acompanhamento de proposta</option></select></label>'+
-     '<label class="form-field" for="btPhone">WhatsApp do cliente com DDD <span class="required">*</span><input id="btPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="22" placeholder="(27) 99999-0000" aria-describedby="btHint"></label></div>'+
+     '<label class="form-field" for="btPhone"><span>WhatsApp do cliente com DDD <span class="required">*</span></span><input id="btPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="22" placeholder="(27) 99999-0000" aria-describedby="btHint"></label></div>'+
      '<p class="small muted" id="btHint">Número brasileiro com DDD. Também aceita +55.</p>'+
      '<div class="share-link"><span class="briefing-file">'+ic.send+'</span><div><b id="btName"></b><span>Briefing rápido · maioria de clique</span></div><a id="btOpen" target="_blank" rel="noopener noreferrer" aria-label="Abrir formulário">'+ic.ext+'</a></div>'+
      '<details class="bt-more"><summary>Ver a mensagem que vai junto</summary><textarea id="btMsg" class="message-preview" readonly rows="7"></textarea></details>'+

@@ -202,7 +202,7 @@ return {constelacao(){return D.clients.map(x=>{const c=Object.assign({id:x.id},x
   if(CT&&sig!==CTsig){CT.parar();CT=null;var cc=document.getElementById('gx-ctc');if(cc)cc.innerHTML=''}
   if(CT||CTcar)return;CTsig=sig;CTcar=true;
   if(!glOk()){CTcar=false;w.classList.add('ct-off');return}
-  import('./meta3d/const3d.js?v=9').then(function(mod){CTcar=false;var c=document.getElementById('gx-ctc');if(!c||CT)return;var lg=innerWidth>=1024?Math.min(760,Math.round((innerWidth-280)*.62)):Math.min(380,(w.clientWidth||350));   /* 02/12: não depende da largura da caixa escondida */
+  import('./meta3d/const3d.js?v=10').then(function(mod){CTcar=false;var c=document.getElementById('gx-ctc');if(!c||CT)return;var lg=innerWidth>=1024?Math.min(760,Math.round((innerWidth-280)*.62)):Math.min(380,(w.clientWidth||350));   /* 02/12: não depende da largura da caixa escondida */
    CT=mod.montar(c,{largura:lg,altura:Math.round(lg*(innerWidth>=1024?.66:(L.length>14?1:.8))),clientes:L,aoTocar:function(p){if(p&&p.url)window.open(p.url,'_blank','noopener')}});w.classList.remove('ct-off');var tent=0;(function espera(){var cv=c.querySelector('canvas');if(cv&&cv.width>=80){vigia(cv,ctReset);return}if(++tent>40){ctReset();w.classList.add('ct-off');return}setTimeout(espera,250)})()})   /* 02/12: espera as fotos dos clientes carregarem antes de conferir o desenho (até 10 s) */.catch(function(e){CTcar=false;console.warn('const3d',e)})}
  var tm=0;new MutationObserver(function(){clearTimeout(tm);tm=setTimeout(function(){montar();try{constelacao(document.body.classList.contains('gx-ini'))}catch(e){}},40)}).observe(document.documentElement,{childList:true,subtree:true});
  window.GX_TAREFA=function(id){if(!dados||!hdr||!urlDados){alert('Os dados ainda estão carregando. Tente de novo em alguns segundos.');return}
@@ -233,6 +233,7 @@ return {constelacao(){return D.clients.map(x=>{const c=Object.assign({id:x.id},x
  .fx-od{display:inline-flex!important;align-items:flex-start;margin:0!important}.fx-od .fx-od-c{display:inline-block!important;height:1.15em;overflow:hidden;vertical-align:top;margin:0!important}.fx-od .fx-od-s{display:inline-block!important;margin:0!important;line-height:1.15em;height:1.15em}
  .fx-od .fx-od-r{display:flex!important;flex-direction:column;transition:transform 1.5s cubic-bezier(.2,.8,.2,1)}.fx-od .fx-od-r span{display:block!important;height:1.15em;line-height:1.15em;margin:0!important}
  .fx-od span{font:inherit!important;line-height:1.15em!important;color:inherit!important;letter-spacing:inherit!important}
+ .fx-od,.fx-od span{font-variant-numeric:tabular-nums!important}
  .fx-enc{transition:transform .8s cubic-bezier(.2,1.35,.4,1),opacity .5s}
  .fx-tilt{transition:transform .18s ease;transform-style:preserve-3d;will-change:transform}
  .fx-mag{transition:transform .2s ease}
@@ -246,7 +247,9 @@ return {constelacao(){return D.clients.map(x=>{const c=Object.assign({id:x.id},x
  function odo(el,txt){txt=String(txt);if(el.dataset.fxv===txt)return;var ant=el.dataset.fxv;el.dataset.fxv=txt;
   if(!/\d/.test(txt)){el.textContent=txt;return}
   el.innerHTML='<span class="fx-od">'+txt.split('').map(function(c){return /\d/.test(c)?'<span class="fx-od-c"><span class="fx-od-r">'+'01234567890123456789'.split('').map(function(d){return '<span>'+d+'</span>'}).join('')+'</span></span>':'<span class="fx-od-s">'+(c===' '||c==='\u00a0'?'&nbsp;':c.replace(/</g,'&lt;'))+'</span>'}).join('')+'</span>';
-  var rs=el.querySelectorAll('.fx-od-r'),k=0;txt.split('').forEach(function(c){if(/\d/.test(c)){var r=rs[k++],kk=k;setTimeout(function(){r.style.transform='translateY(-'+((10+ +c)*1.15)+'em)'},40+kk*90)}})}
+  var rs=el.querySelectorAll('.fx-od-r'),k=0;txt.split('').forEach(function(c){if(/\d/.test(c)){var r=rs[k++],kk=k;setTimeout(function(){r.style.transform='translateY(-'+((10+ +c)*1.15)+'em)'},40+kk*90)}})
+  /* 12/12/2026 (revisão): quando os dígitos param, volta a ser texto normal (sem espaço sobrando: antes ficava 'R$ 7 19,00') */
+  setTimeout(function(){if(el.dataset.fxv===txt)el.textContent=txt},40+k*90+1700)}
  /* texto decodificando (mantém a estrutura, mexe só nos textos) */
  var CH='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<>/{}#$%';
  function decod(el){var nos=[],w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);while(w.nextNode())if(w.currentNode.nodeValue.trim())nos.push([w.currentNode,w.currentNode.nodeValue]);
