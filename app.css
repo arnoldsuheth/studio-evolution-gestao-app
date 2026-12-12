@@ -16,3 +16,8 @@ button[aria-label="Fechar envio de formulário"]{min-width:44px;min-height:44px}
 .icon-button,.dock-voltar{min-width:44px;min-height:44px}
 /* caixinha de concluir tarefa: o desenho continua do mesmo tamanho, a área de toque passa a 44 px */
 .task-check{position:relative}.task-check:after{content:"";position:absolute;inset:-12px}
+/* 2ª rodada: mais toques de 44 px (topo, busca e botões de Clientes) */
+.top-share{min-width:44px!important;min-height:44px!important}
+#gx .gx-ib{width:44px!important;height:44px!important;min-width:44px}
+#gx .gx-b{min-height:44px!important}
+#gx .gx-seg button{min-height:44px!important}
