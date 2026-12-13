@@ -16,7 +16,10 @@ function cartao(img, nome, cor) { // ícone real arredondado + nome embaixo
   const brilho = x.createLinearGradient(0, oy, 0, oy + s * .45); brilho.addColorStop(0, 'rgba(255,255,255,.28)'); brilho.addColorStop(1, 'rgba(255,255,255,0)');
   x.fillStyle = brilho; x.beginPath(); x.roundRect(ox + 6, oy + 6, s - 12, s * .42, [r - 6, r - 6, 8, 8]); x.fill();
   x.font = '700 30px Sora, "Segoe UI", system-ui, sans-serif'; x.textAlign = 'center'; x.fillStyle = '#eef4ff';
-  x.shadowColor = '#000'; x.shadowBlur = 8; let fs = 30; while (fs > 16 && x.measureText(nome).width > 244) { fs -= 2; x.font = '700 ' + fs + 'px Sora, "Segoe UI", system-ui, sans-serif'; } x.fillText(nome, 128, oy + s + 52);
+  x.shadowColor = '#000'; x.shadowBlur = 8;
+  // 12/12/2026 (revisão): nome longo vira nome curto (primeiras palavras que cabem), para não ficar minúsculo
+  { const pal = String(nome).split(/\s+/); let curto = pal[0]; for (let k = 1; k < pal.length; k++) { const t2 = curto + ' ' + pal[k]; if (x.measureText(t2).width > 236 || /^(de|da|do|dos|das|e)$/i.test(pal[k])) break; curto = t2; } nome = curto; }
+  let fs = 30; while (fs > 22 && x.measureText(nome).width > 244) { fs -= 2; x.font = '700 ' + fs + 'px Sora, "Segoe UI", system-ui, sans-serif'; } x.fillText(nome, 128, oy + s + 52);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 function brilhoTex() { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -51,7 +54,7 @@ function montar2(el, opt) {
   const nucleo2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: bTex, color: '#ffffff', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); nucleo2.scale.set(7, 7, 1); cena.add(nucleo2);
   const linhaMat = new THREE.LineBasicMaterial({ color: '#3b82f6', transparent: true, opacity: .35, blending: THREE.AdditiveBlending, depthWrite: false });
   const nos = [], pos = [];
-  const C = opt.clientes, ESC = C.length > 14 ? .86 : 1;
+  const C = opt.clientes, ESC = C.length > 24 ? .7 : C.length > 14 ? .8 : 1; /* 12/12/2026: muitos projetos = cartões menores */
   if (modo === 'A') { // órbita inclinada com anel de código como trilho
     C.forEach((c, i) => { const a = i / C.length * Math.PI * 2; pos.push(new THREE.Vector3(Math.cos(a) * 44, 0, Math.sin(a) * 44)); });
     const tx = codigoTex(); tx.repeat.set(2, 1);
@@ -86,13 +89,13 @@ function montar2(el, opt) {
     const P2 = []; for (let i = 0; i < 500; i++) { const f = Math.random(), a = f * 7 + (i % 2) * Math.PI + (Math.random() - .5) * .5, r = 6 + f * 39; P2.push(Math.cos(a) * r, (Math.random() - .5) * 3, Math.sin(a) * r); }
     const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.Float32BufferAttribute(P2, 3));
     mundo.add(new THREE.Points(g2, new THREE.PointsMaterial({ size: .6, map: bTex, color: '#5b9bff', transparent: true, opacity: .5, blending: THREE.AdditiveBlending, depthWrite: false })));
-    const faixa = { mensal: [.08, .22], andamento: [.28, .55], teste: [.6, .7], prospectar: [.74, .98], meu: [.1, .98] }, grupos = {};
+    const faixa = { mensal: [.04, .24], andamento: [.26, .6], teste: [.58, .72], prospectar: [.74, 1], meu: [.1, .98] } /* 12/12/2026: faixas mais largas = cartões menos amontoados */, grupos = {};
     C.forEach((c, i) => { (grupos[c.st] = grupos[c.st] || []).push(i); });
     C.forEach((c, i) => { const g = grupos[c.st], k = g.indexOf(i), [f0, f1] = faixa[c.st], f = g.length === 1 ? (f0 + f1) / 2 : f0 + (f1 - f0) * k / (g.length - 1);
-      const meu = c.st === 'meu', braco = (k + (c.st === 'andamento' || meu ? 1 : 0)) % 2, a = f * 7 + braco * Math.PI + (meu ? .55 : 0), r = 6 + f * 39; pos.push(new THREE.Vector3(Math.cos(a) * r, meu ? -11 : 6, Math.sin(a) * r)); });
+      const meu = c.st === 'meu', braco = (k + (c.st === 'andamento' || meu ? 1 : 0)) % 2, a = f * 7 + braco * Math.PI + (meu ? .55 : 0), r = 6 + f * 39; pos.push(new THREE.Vector3(Math.cos(a) * r, (meu ? -11 : 6) + ((i % 3) - 1) * 6, Math.sin(a) * r)); }); /* 12/12/2026: alturas alternadas para os vizinhos não se cobrirem */
   }
   C.forEach((c, i) => { const cor = COR[c.st];
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cartao(c.img, c.nome, cor), transparent: true, depthWrite: false })); sp.scale.set(17 * ESC, 20 * ESC, 1); sp.position.copy(pos[i]); sp.renderOrder = 10; mundo.add(sp); nos.push(sp);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cartao(c.img, c.nome, cor), transparent: true, depthWrite: false })); sp.scale.set(14.5 * ESC, 17 * ESC, 1); /* 12/12/2026: um pouco menores para não cobrir o nome do vizinho */ sp.position.copy(pos[i]); sp.renderOrder = 10; mundo.add(sp); nos.push(sp);
     if (modo !== 'B') { const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), pos[i]]), linhaMat); mundo.add(l); }
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: bTex, color: cor, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: .5 })); halo.scale.set(20, 20, 1); halo.position.copy(pos[i]); mundo.add(halo);
   });

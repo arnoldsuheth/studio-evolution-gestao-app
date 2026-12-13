@@ -3,3 +3,21 @@
 .rp-box{margin:4px 24px 14px;padding:14px 16px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid rgba(120,170,255,.25);backdrop-filter:blur(8px)}.rp-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.rp-top b{font-size:13px;text-transform:capitalize}.rp-top span{font-weight:800;font-size:20px;color:#f5b301}.rp-top span.rp-ok{color:#22c55e}.rp-trilho{height:12px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden;margin:8px 0 6px}.rp-trilho i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#22d3ee,#3b82f6);box-shadow:0 0 12px rgba(56,189,248,.6);transition:width .6s}.rp-box small{opacity:.8;font-size:12px}
 .jr-payform{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-top:4px}.jr-payform label{display:grid;gap:4px;font-size:11px;font-weight:600;opacity:.85}.jr-payform input,.jr-payform select{width:118px;min-height:38px;padding:7px 9px;border-radius:9px;border:1px solid rgba(148,197,255,.28);background:rgba(10,25,55,.55);color:inherit;font:inherit;font-size:13px}.jr-payform input[type=date]{width:150px}
 /* toque de 44 px no "Lembrar neste aparelho" (revisão 12/12) */.lock-check{min-height:44px}.lock-check input{width:22px;height:22px}
+/* ===== Revisão profunda (12/12/2026) ===== */
+/* 3.1 título das páginas igual em todas (selo em cima, título embaixo, à esquerda), como Clientes/Financeiro/Tarefas */
+.page-heading>div:only-child,.page-heading>div:has(>h1){display:block!important}
+/* 3.3 Financeiro: os 3 cartões com o valor na mesma altura */
+.radar-hud{align-items:stretch}.radar-hud>div{display:flex;flex-direction:column;justify-content:space-between}
+/* 3.7 botões com pelo menos 44 px */
+.breadcrumbs .mobile-menu{width:44px!important;min-width:44px!important;height:44px;min-height:44px}
+.sidebar-share{min-height:44px;padding:0 10px!important}
+button[aria-label="Fechar envio de formulário"]{min-width:44px;min-height:44px}
+#btOpen,a[aria-label="Abrir formulário simplificado"]{min-width:44px;min-height:44px;display:inline-grid;place-items:center}
+.icon-button,.dock-voltar{min-width:44px;min-height:44px}
+/* caixinha de concluir tarefa: o desenho continua do mesmo tamanho, a área de toque passa a 44 px */
+.task-check{position:relative}.task-check:after{content:"";position:absolute;inset:-12px}
+/* 2ª rodada: mais toques de 44 px (topo, busca e botões de Clientes) */
+.top-share{min-width:44px!important;min-height:44px!important}
+#gx .gx-ib{width:44px!important;height:44px!important;min-width:44px}
+#gx .gx-b{min-height:44px!important}
+#gx .gx-seg button{min-height:44px!important}
