@@ -198,3 +198,7 @@ html[data-tema="claro"] dialog.modal::backdrop{background:rgba(5,11,31,.35)}
 html[data-tema="claro"] .page-content #gx-wrap{filter:none}
 /* equipe mais estreita no PC, para ler melhor */
 #emp-area[data-a="equipe"]{max-width:940px}
+
+/* Voltar (app instalado no iPhone não tem voltar do navegador) */
+#emp-voltar{flex:none;width:44px;height:44px;margin-right:6px;border-radius:12px;border:1px solid var(--e-line,#1d3266);background:transparent;color:var(--e-ink,#E6EEFF);font:600 26px/1 system-ui;cursor:pointer}
+#emp-voltar[hidden]{display:none}
