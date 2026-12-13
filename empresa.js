@@ -12,8 +12,84 @@ if(window.__empresa)return;window.__empresa=1;
 var CHAVE='sg_tema';
 function temaSalvo(){try{var t=localStorage.getItem(CHAVE);if(t==='claro'||t==='escuro')return t}catch(e){}return null}
 function temaInicial(){var t=temaSalvo();if(t)return t;try{if(window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches)return 'claro'}catch(e){}return 'escuro'}
+/* ---------- tema claro das áreas antigas ----------
+   As áreas antigas foram desenhadas só no escuro. Em vez de inverter a tela (que estragava
+   logo, 3D, botões azuis e cores de status), aqui lemos as regras de cor do app e criamos
+   a versão clara de cada uma: fundo escuro vira claro, texto claro vira marinho, e as cores
+   de destaque viram o mesmo tom em versão legível no claro. Botões azuis continuam azuis. */
+var CLARO_ID='emp-claro',PREF='html[data-tema="claro"]';
+function hx(n){return ('0'+Math.max(0,Math.min(255,Math.round(n))).toString(16)).slice(-2)}
+function lerCor(t){t=t.trim().toLowerCase();var m;
+ if(t==='white')return[255,255,255,1];if(t==='black')return[0,0,0,1];
+ if(t[0]==='#'){var h=t.slice(1);if(h.length===3||h.length===4)h=h.split('').map(function(c){return c+c}).join('');if(h.length!==6&&h.length!==8)return null;
+  return[parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16),h.length===8?parseInt(h.slice(6,8),16)/255:1]}
+ if((m=t.match(/^rgba?\(([^)]+)\)$/))){var p=m[1].split(/[\s,\/]+/).filter(Boolean).map(function(x,i){return x.indexOf('%')>-1?(i<3?parseFloat(x)*2.55:parseFloat(x)/100):parseFloat(x)});if(p.length<3)return null;return[p[0],p[1],p[2],p.length>3?p[3]:1]}
+ return null}
+function hsl(c){var r=c[0]/255,g=c[1]/255,b=c[2]/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2,s=0,h=0,d=mx-mn;
+ if(d){s=l>.5?d/(2-mx-mn):d/(mx+mn);h=mx===r?(g-b)/d+(g<b?6:0):mx===g?(b-r)/d+2:(r-g)/d+4;h*=60}return[h,s,l]}
+function deHsl(h,s,l,a){h/=360;function f(p,q,t){if(t<0)t+=1;if(t>1)t-=1;if(t<1/6)return p+(q-p)*6*t;if(t<.5)return q;if(t<2/3)return p+(q-p)*(2/3-t)*6;return p}
+ var q=l<.5?l*(1+s):l+s-l*s,p=2*l-q;return fmt([f(p,q,h+1/3)*255,f(p,q,h)*255,f(p,q,h-1/3)*255,a])}
+function fmt(c){return c[3]>=1?'#'+hx(c[0])+hx(c[1])+hx(c[2]):'rgba('+Math.round(c[0])+','+Math.round(c[1])+','+Math.round(c[2])+','+(Math.round(c[3]*1000)/1000)+')'}
+function comA(hex,a){var c=lerCor(hex);c[3]=a;return fmt(c)}
+function destaque(x){return x[1]>=.4&&x[2]>.3&&x[2]<.9}
+/* tom legível no claro para cada família de cor */
+function tomTexto(h){if(h<15||h>=345)return'#DC2626';if(h<35)return'#EA580C';if(h<65)return'#B45309';if(h<145)return'#16A34A';if(h<172)return'#059669';if(h<200)return'#0891B2';if(h<240)return'#2563EB';if(h<290)return'#7C3AED';return'#DB2777'}
+function mapa(c,tipo,manter){var x=hsl(c),a=c[3];
+ if(tipo==='txt'){if(manter)return fmt(c);
+  if(destaque(x))return comA(tomTexto(x[0]),a);
+  if(x[2]<.3)return fmt(c);                                   /* texto escuro (em botão claro): fica */
+  var l=Math.min(.42,Math.max(.06,(1-x[2])*.92));return deHsl(222,.55,l,a)}
+ if(tipo==='bg'){if(destaque(x))return fmt(c);               /* azul, ciano, verde...: ficam */
+  if(x[2]>.8&&a<.4)return 'rgba(11,30,74,'+Math.round(a*900)/1000+')';   /* véu branco vira véu marinho */
+  if(x[2]<.32){var l2=Math.min(1,.955+(x[2]-.05)*.55);return deHsl(x[1]>.15?x[0]:222,l2>.995?0:.9,l2,a)}
+  return fmt(c)}
+ if(tipo==='bd'){if(destaque(x)&&a>=.5)return fmt(c);
+  if(a<.6)return 'rgba(79,99,144,'+Math.round(Math.min(.55,Math.max(.14,a*1.6))*1000)/1000+')';
+  if(x[2]<.4||x[2]>.85)return '#D3DFF4';return fmt(c)}
+ /* sombra: brilhos coloridos ficam; sombras escuras ficam mais leves */
+ if(destaque(x))return fmt(c);if(x[2]<.3)return 'rgba(5,11,31,'+Math.round(Math.min(a,.5)*0.35*1000)/1000+')';if(x[2]>.8)return 'rgba(255,255,255,'+a+')';return fmt(c)}
+var RE_COR=/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|\bwhite\b|\bblack\b/g;
+function trocaCores(v,tipo,manter){return v.replace(RE_COR,function(t){var c=lerCor(t);return c?mapa(c,tipo,manter):t})}
+function tipoVar(p,v){if(/border|line|stroke|bd/.test(p))return'bd';if(/glow|shadow/.test(p))return'sh';if(/text|ink|mut|fg|font/.test(p))return'txt';
+ /* variável sem nome claro: no tema escuro, cor clara e firme é texto; o resto é fundo */
+ var cs=v.match(RE_COR);RE_COR.lastIndex=0;if(cs&&cs.length===1&&!/gradient/.test(v)){var c=lerCor(cs[0]);if(c){var x=hsl(c);if(c[3]>=.4&&x[2]>.55&&!destaque(x))return'txt'}}return'bg'}
+function tipoProp(p){if(p.indexOf('--')===0)return'var';
+ if(p==='color'||p==='fill'||p==='-webkit-text-fill-color'||p==='caret-color'||p==='text-decoration-color'||p==='column-rule-color')return'txt';
+ if(p.indexOf('background')===0)return'bg';
+ if(p.indexOf('border')===0||p.indexOf('outline')===0||p==='stroke')return'bd';
+ if(p==='box-shadow'||p==='text-shadow')return'sh';return null}
+function prefixar(sel){var out=[],d=0,cur='';for(var i=0;i<sel.length;i++){var ch=sel[i];if(ch==='('||ch==='[')d++;else if(ch===')'||ch===']')d--;if(ch===','&&!d){out.push(cur);cur=''}else cur+=ch}out.push(cur);
+ return out.map(function(s){s=s.trim();if(/^:root/.test(s))return PREF+s.slice(5);if(/^html(?![\w-])/.test(s))return PREF+s.slice(4);return PREF+' '+s}).join(',')}
+function regras(lista,saida){for(var i=0;i<lista.length;i++){var r=lista[i];
+ if(r.cssRules&&r.media){var dentro=[];regras(r.cssRules,dentro);if(dentro.length)saida.push('@media '+r.media.mediaText+'{'+dentro.join('')+'}');continue}
+ if(r.cssRules&&r.conditionText!=null&&!r.selectorText){var d2=[];regras(r.cssRules,d2);if(d2.length)saida.push('@supports '+r.conditionText+'{'+d2.join('')+'}');continue}
+ if(!r.selectorText||!r.style||/data-tema|\.emp|#emp-/.test(r.selectorText))continue;
+ var st=r.style,clip=/text/.test(st.getPropertyValue('-webkit-background-clip')+st.getPropertyValue('background-clip')),manter=false,dec=[];
+ /* texto branco só fica branco quando o fundo da mesma regra é todo de cor forte (botão azul, aba ativa) */
+ var cores=[];['background','background-color','background-image'].forEach(function(p){var v=st.getPropertyValue(p);if(v)cores=cores.concat(v.match(RE_COR)||[])});RE_COR.lastIndex=0;
+ manter=cores.length>0&&cores.every(function(t){var c=lerCor(t);return c&&c[3]>=.5&&destaque(hsl(c))});
+ var props=[],vistos={};/* atalho (background, border...) só quando usa var(): aí o navegador não separa as partes */
+ ['background','border','border-color','border-top','border-right','border-bottom','border-left','outline'].forEach(function(p){var v=st.getPropertyValue(p);if(v&&/var\(/.test(v)){props.push(p);vistos[p]=1}});
+ for(var k=0;k<st.length;k++)if(!vistos[st[k]])props.push(st[k]);
+ for(var j=0;j<props.length;j++){var p=props[j],t=tipoProp(p);if(!t)continue;var v=st.getPropertyValue(p);if(!v)continue;
+  /* sem cor (ex.: background:none): copia igual, para a ordem das regras continuar valendo */
+  if(!RE_COR.test(v)){RE_COR.lastIndex=0;if(t!=='var'&&!/var\(/.test(v))dec.push(p+':'+v+(st.getPropertyPriority(p)?'!important':''));continue}RE_COR.lastIndex=0;
+  if(t==='var')t=tipoVar(p,v);
+  if(clip&&t==='bg')t='txt';
+  var n=trocaCores(v,t,t==='txt'&&manter&&!clip);dec.push(p+':'+n+(st.getPropertyPriority(p)?'!important':''))}
+ if(dec.length)saida.push(prefixar(r.selectorText)+'{'+dec.join(';')+'}')}}
+var claroFeito='';
+function gerarClaro(){var saida=[],chave='';
+ for(var i=0;i<document.styleSheets.length;i++){var s=document.styleSheets[i],n=s.ownerNode;if(n&&(n.id===CLARO_ID||/empresa\.css/.test(n.href||'')))continue;
+  var rs;try{rs=s.cssRules}catch(e){continue}if(!rs)continue;chave+=rs.length+'.';regras(rs,saida)}
+ if(chave===claroFeito)return;claroFeito=chave;
+ var el=document.getElementById(CLARO_ID);if(!el){el=document.createElement('style');el.id=CLARO_ID}
+ el.textContent=saida.join('\n');document.head.appendChild(el)}
+var esperaClaro=0;function pedirClaro(){if(tema!=='claro'||esperaClaro)return;esperaClaro=setTimeout(function(){esperaClaro=0;gerarClaro()},60)}
+try{new MutationObserver(function(ms){for(var i=0;i<ms.length;i++)for(var j=0;j<ms[i].addedNodes.length;j++){var nd=ms[i].addedNodes[j];if((nd.tagName==='STYLE'&&nd.id!==CLARO_ID)||nd.tagName==='LINK'){pedirClaro();return}}}).observe(document.documentElement,{childList:true,subtree:true})}catch(e){}
+addEventListener('load',pedirClaro);
 var tema=temaInicial();
-function aplicarTema(t){tema=t;document.documentElement.setAttribute('data-tema',t);
+function aplicarTema(t){tema=t;document.documentElement.setAttribute('data-tema',t);if(t==='claro')pedirClaro();
  var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='claro'?'#EEF4FF':'#050B1F');
  var bs=document.querySelectorAll('[data-emp-tema]');for(var i=0;i<bs.length;i++){bs[i].setAttribute('aria-label',t==='claro'?'Trocar para o tema escuro':'Trocar para o tema claro');var r=bs[i].querySelector('.r');if(r)r.textContent=t==='claro'?'claro':'escuro'}}
 function trocarTema(){var t=tema==='claro'?'escuro':'claro';try{localStorage.setItem(CHAVE,t)}catch(e){}aplicarTema(t)}

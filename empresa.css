@@ -144,7 +144,9 @@ html.emp-on #emp-area{display:block}
 @media(min-width:1100px){.emp-grade{grid-template-columns:1fr 1fr 1fr}}
 .emp-card{padding:11px 14px;display:flex;flex-direction:column;gap:6px;min-width:0}
 .emp-card .t{display:flex;align-items:center;gap:8px;font:700 14px/1.3 var(--e-font);min-width:0}
-.emp-card .t b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.emp-card .t{align-items:flex-start}
+.emp-card .t .emp-dot{margin-top:5px}
+.emp-card .t b{flex:1;min-width:0;font-weight:700;overflow-wrap:anywhere}
 .emp-card .d{font:500 12px/1.35 var(--e-font);color:var(--e-mut)}
 .emp-card .ls{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
 .emp-lk{display:inline-flex;align-items:center;gap:4px;min-height:44px;font:700 10.5px var(--e-mono);color:var(--e-ink);padding:0 10px;white-space:nowrap;border:1px solid var(--e-line);border-radius:2px;letter-spacing:.04em;
@@ -180,12 +182,8 @@ html[data-tema="claro"]{color-scheme:light}
 html[data-tema="claro"] body,html[data-tema="claro"] .app-shell{background:#EEF4FF!important}
 html[data-tema="claro"] .ceu-fundo{display:none!important}
 html[data-tema="escuro"] .app-shell{background-color:#050B1F}
-/* As áreas antigas foram desenhadas só no escuro. No claro, este filtro inverte a luz
-   (fundo escuro vira claro e texto claro vira escuro) e mantém o tom das cores.
-   Fotos, ícones de clientes e o 3D voltam ao normal com o segundo filtro. */
-html[data-tema="claro"] .page-content,html[data-tema="claro"] #gx-wrap,html[data-tema="claro"] dialog.modal,html[data-tema="claro"] #gx-dlg{filter:invert(1) hue-rotate(180deg)}
-html[data-tema="claro"] .page-content img,html[data-tema="claro"] .page-content canvas,html[data-tema="claro"] .page-content video,html[data-tema="claro"] #gx-wrap img,html[data-tema="claro"] dialog.modal img,html[data-tema="claro"] #gx-dlg img{filter:invert(1) hue-rotate(180deg)}
-/* topo do app no claro (sem filtro) */
+/* As cores claras das áreas antigas são geradas pelo empresa.js (estilo #emp-claro). */
+/* topo do app no claro */
 html[data-tema="claro"] .topbar{background:rgba(238,244,255,.94)!important;border-color:#D3DFF4!important}
 html[data-tema="claro"] .topbar .top-company,html[data-tema="claro"] .topbar .top-company strong,html[data-tema="claro"] .topbar .breadcrumbs,html[data-tema="claro"] .topbar .breadcrumbs b,html[data-tema="claro"] .topbar .breadcrumbs[data-emp]:after{color:#050B1F!important}
 html[data-tema="claro"] .topbar .top-company small{color:#2563EB!important}
@@ -194,11 +192,26 @@ html[data-tema="claro"] .topbar .top-share svg{color:#2563EB}
 html[data-tema="claro"] .topbar .private-label{color:#4f6390!important}
 html[data-tema="claro"] .topbar .avatar{border-color:#D3DFF4!important;box-shadow:none!important}
 html[data-tema="claro"] dialog.modal::backdrop{background:rgba(5,11,31,.35)}
-/* no Início a lista nova (gx) fica dentro do conteúdo: não inverter duas vezes */
-html[data-tema="claro"] .page-content #gx-wrap{filter:none}
 /* equipe mais estreita no PC, para ler melhor */
 #emp-area[data-a="equipe"]{max-width:940px}
 
 /* Voltar (app instalado no iPhone não tem voltar do navegador) */
 #emp-voltar{flex:none;width:44px;height:44px;margin-right:6px;border-radius:12px;border:1px solid var(--e-line,#1d3266);background:transparent;color:var(--e-ink,#E6EEFF);font:600 26px/1 system-ui;cursor:pointer}
 #emp-voltar[hidden]{display:none}
+
+/* ---------- menu novo: cor legível em repouso, passar o mouse, foco e ativo (vence o "nav button" antigo) ---------- */
+html .emp-lm .emp-mi,html .emp-lm .emp-mi:hover,html .emp-lm .emp-mi:focus-visible,html .emp-lm .emp-mi.on{color:var(--e-ink)!important}
+html .emp-lm .emp-mi:hover,html .emp-lm .emp-mi:focus-visible{background-color:var(--e-on)!important}
+html .emp-lm .emp-mi .c{color:var(--e-mut)!important}
+html #emp-barra button,html #emp-barra button:hover{color:var(--e-mut)!important;background:transparent!important}
+html #emp-barra button i{color:var(--e-ink)!important}
+html #emp-barra button.on,html #emp-barra button.on i{color:var(--e-accT)!important}
+
+/* ---------- tema claro: ajustes das áreas antigas ---------- */
+/* botões azuis: azul da marca com texto branco */
+html[data-tema="claro"] .button.primary,html[data-tema="claro"] .hero-button,html[data-tema="claro"] .gx-b.p,html[data-tema="claro"] .gx-b.zap{background:#2563EB!important;color:#fff!important;border-color:#2563EB!important;box-shadow:0 6px 16px rgba(37,99,235,.22)!important}
+html[data-tema="claro"] .button.primary svg,html[data-tema="claro"] .gx-b.p svg,html[data-tema="claro"] .gx-b.zap svg{color:#fff!important}
+/* campos: ícone do calendário e setas visíveis */
+html[data-tema="claro"] input,html[data-tema="claro"] select,html[data-tema="claro"] textarea{color-scheme:light}
+/* Início: o 3D foi feito para fundo escuro, então ganha um palco marinho */
+html[data-tema="claro"] .page-content canvas{background:radial-gradient(circle at 50% 56%,#0B1E4A 0,#050B1F 34%,rgba(5,11,31,.55) 46%,rgba(5,11,31,0) 60%)}
