@@ -155,7 +155,8 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
 function sem(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'')}
 
 var atual=null;      /* área nova aberta (ou null = área antiga) */
-var fundo=0;         /* quantas telas dá para voltar (botão Voltar do app instalado) */
+var fundo=0;
+var PC_SOLDADO=matchMedia('(pointer:fine) and (min-width:1024px)').matches; /* Soldado só existe no PC do Arnold */         /* quantas telas dá para voltar (botão Voltar do app instalado) */
 var velhaAtiva='overview';
 var equipe=null,filtroEq='',buscaEq='',filtroPj='',buscaPj='',buscaMenu='';
 
@@ -189,6 +190,7 @@ function listaMenu(){var q=sem(buscaMenu),h='',achou=0;
  return h}
 function pe(){return '<div class="emp-pe"><div class="lbl">Arnold · privado</div>'+
  '<button type="button" class="emp-acao" data-emp-tema>'+IC_TEMA+'<span>tema</span><span class="r">'+(tema==='claro'?'claro':'escuro')+'</span></button>'+
+ (PC_SOLDADO?'<a class="emp-acao emp-soldado" href="http://127.0.0.1:47822/painel" target="_blank" rel="noopener noreferrer" title="Painel do Soldado (só funciona no seu PC)"><i>S</i><span>Soldado</span><span class="r">no PC</span></a>':'')+
  '<button type="button" class="emp-acao" data-emp-sair>'+IC_SAIR+'<span>Sair</span></button></div>'}
 function busca(id,ph,val,kbd){return '<label class="emp-busca"><span class="p">&gt;</span><input id="'+id+'" type="search" autocomplete="off" placeholder="'+esc(ph)+'" value="'+esc(val)+'" aria-label="'+esc(ph)+'">'+(kbd?'<kbd>/</kbd>':'')+'</label>'}
 function montarMenu(){
