@@ -312,6 +312,13 @@ document.addEventListener('keydown',function(e){
  if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){var tg=e.target,tag=(tg.tagName||'').toLowerCase();if(tag==='input'||tag==='textarea'||tag==='select'||tg.isContentEditable||document.querySelector('dialog[open]'))return;var s=document.getElementById('emp-bm');if(s&&s.offsetParent){e.preventDefault();s.focus()}}});
 addEventListener('hashchange',doHash);addEventListener('popstate',doHash);
 
+
+/* Início no PC: troca o logo 3D pelo holograma do Soldado (soldado/index.html?limpo). No celular fica o 3D (o holograma pesa ~6 MB). */
+function holoInicio(){if(!PC_SOLDADO||atual||velhaAtiva!=='overview')return;if(document.querySelector('.page-content .emp-holo'))return;
+ var cv=null,cs=document.querySelectorAll('.page-content canvas');for(var i=0;i<cs.length;i++){var q=cs[i].getBoundingClientRect();if(q.width>300&&Math.abs(q.width-q.height)<80){cv=cs[i];break}}if(!cv)return;
+ cv.dataset.empHolo='1';var pai=cv.parentNode;if(getComputedStyle(pai).position==='static')pai.style.position='relative';
+ var f=document.createElement('iframe');f.className='emp-holo';f.title='Soldado';f.loading='lazy';f.src='./soldado/index.html?limpo';
+ cv.style.visibility='hidden';pai.appendChild(f)}
 /* ---------- liga quando o app terminar de montar (depois do cadeado) ---------- */
 var obsVelho=null;
 function ligar(){
@@ -323,7 +330,7 @@ function ligar(){
   if(obsVelho)obsVelho.disconnect();
   obsVelho=new MutationObserver(function(){if(!atual){lerVelhaAtiva();marcar()}});obsVelho.observe(nav,{subtree:true,attributes:true,attributeFilter:['class']});
  }
- botaoTopo();voltarBt();if(atual){garantirArea();marcar()}
+ botaoTopo();voltarBt();holoInicio();if(atual){garantirArea();marcar()}
 }
 function iniciar(){var root=document.getElementById('root');if(!root){setTimeout(iniciar,50);return}
  var pend=0;new MutationObserver(function(){if(pend)return;pend=1;requestAnimationFrame(function(){pend=0;ligar()})}).observe(root,{childList:true,subtree:true});ligar();carregarEquipe()}

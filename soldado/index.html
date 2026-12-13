@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>Soldado · holograma realista</title>
+<!-- Holograma realista do Soldado: busto do Arnold (holograma/busto.js) com efeitos de holograma.
+     Estados: parado, ouvindo, pensando, falando (boca mexe e pisca). Estilos: realista (nenhum botao), malha, particulas, contorno; cenario liga/desliga os aneis do fundo.
+     Opcoes no endereco: ?limpo (sem botoes, para fundo de tela)  ?antigo (usa o busto 1)  #falando (comeca num estado)
+     Para ligar ao Soldado depois: window.estadoSoldado('falando') -->
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#101218;font-family:Bahnschrift,'Segoe UI',sans-serif}
+  canvas{position:fixed;inset:0;width:100%;height:100%}
+  #topo{position:fixed;top:3.2vh;left:2.3vw;padding:10px 20px;border-radius:6px;border:1px solid rgba(120,190,230,.25);
+        background:rgba(15,30,45,.55);color:#cfe3ee;font:18px Consolas,monospace;letter-spacing:2px;white-space:nowrap}
+  #proc{position:fixed;color:#8fdcf5;font:13px Consolas;letter-spacing:3px;opacity:0;transition:opacity .3s}
+  #fala{position:fixed;left:50%;bottom:16vh;transform:translateX(-50%);color:#E9F6FB;font:300 22px 'Segoe UI';text-shadow:0 0 12px rgba(63,199,240,.6);opacity:0;transition:opacity .4s;max-width:60%;text-align:center}
+  #barra{position:fixed;left:6.5%;right:6.5%;bottom:66px;display:flex;gap:1.1%;padding-top:1.2vh;border-top:1px solid rgba(90,150,190,.35)}
+  #barra button{flex:1;background:rgba(12,22,34,.55);color:#aebfcc;border:1px solid rgba(120,170,210,.3);border-radius:6px;padding:1.4vh 0;font:17px 'Segoe UI';letter-spacing:1px;cursor:pointer}
+  #barra .vao{width:1.2%}
+  #barra button.on{color:#d8f3ff;border-color:rgba(140,210,245,.8);background:rgba(25,60,85,.75)}
+  .limpo #topo,.limpo #barra{display:none}
+  #credito{position:fixed;right:12px;bottom:6px;color:#2a3038;font:10px 'Segoe UI'}
+</style></head><body>
+<canvas id="fundo"></canvas>
+<canvas id="holo"></canvas>
+<div id="topo">SOLDADO // <span id="estado">ONLINE</span></div>
+<div id="proc">PROCESSANDO</div>
+<div id="fala"></div>
+<div id="barra"><button data-m="1">MALHA</button><button data-m="2">PARTÍCULAS</button><button data-m="3">CONTORNO</button><button id="cen">CENÁRIO</button><span class="vao"></span>
+<button data-e="parado">PARADO</button><button data-e="ouvindo">OUVINDO</button><button data-e="pensando">PENSANDO</button><button data-e="falando">FALANDO</button></div>
+<script>document.write('<script src="holograma/' + (/antigo/.test(location.search) ? 'busto.js' : 'busto2.js') + '"><\/script>');</script>
+<script src="holograma/dentes.js"></script>
+<script>
+const BLOQUEIO = /bloqueio/.test(location.search);
+const NOVAABA = /novaaba/.test(location.search);   // fundo da nova aba do Chrome: so o busto, o chao e as particulas (os cartoes de vidro ficam por cima)   // imagem da tela de bloqueio: busto mais baixo (a hora do Windows fica em cima), sem textos
+const LIMPO = /limpo|bloqueio/.test(location.search);
+if (LIMPO) document.body.classList.add('limpo');
+// pontos do rosto ficam no arquivo do busto; S = escala (o busto 2 e maior que o 1)
+const R = BUSTO.R, S = R.S;
+let cenario = true;
+const fundo = document.getElementById('fundo'), fx = fundo.getContext('2d');
+const holo = document.getElementById('holo'), hx = holo.getContext('2d');
+const base = document.createElement('canvas'), bx = base.getContext('2d');     // imagem original
+const base_ = base, quadro = document.createElement('canvas'), qx = quadro.getContext('2d'); // imagem do quadro (boca/olhos mexendo)
+const grade = document.createElement('canvas');                                  // malha: grade so onde ha luz (rosto e corpo)
+const mascara = document.createElement('canvas');                                // borda esfumada (sem "retangulo")
+let BD = null, IW = 0, IH = 0, PONTOS = [], corFundo = '#101218';
+// dentes de verdade (foto 19): recorte da boca, pintado na cor do holograma
+const DT = { x: 330, y: 1016, w: 180, h: 34 };           // retangulo dos dentes de cima na foto
+const dentes = document.createElement('canvas'); dentes.width = DT.w*2; dentes.height = DT.h*2;
+{ const fd = new Image(); fd.onload = ()=>{ const g = dentes.getContext('2d');
+    g.drawImage(fd, DT.x, DT.y, DT.w, DT.h, 0, 0, dentes.width, dentes.height);
+    const id = g.getImageData(0, 0, dentes.width, dentes.height), q = id.data;
+    const PAL = [[0, 14,52,66], [0.45, 52,138,160], [0.75, 112,196,214], [1, 178,236,246]];   // cores da pele do holograma
+    for (let i = 0; i < q.length; i += 4){ const L = Math.min(1, (0.3*q[i] + 0.59*q[i+1] + 0.11*q[i+2])/215);
+      let k = 1; while (k < PAL.length-1 && PAL[k][0] < L) k++; const [a0,...c0] = PAL[k-1], [a1,...c1] = PAL[k], f = (L - a0)/(a1 - a0);
+      for (let j = 0; j < 3; j++) q[i+j] = c0[j] + (c1[j] - c0[j])*Math.min(1, Math.max(0, f)); }
+    g.putImageData(id, 0, 0);
+    // espelha o lado direito (mais alinhado) no esquerdo: dentes retos e iguais dos dois lados
+    const cx = (DENTES.boca[0] - DT.x)*2, cp = document.createElement('canvas'); cp.width = dentes.width; cp.height = dentes.height; cp.getContext('2d').drawImage(dentes, 0, 0);
+    g.save(); g.translate(2*cx, 0); g.scale(-1, 1); g.drawImage(cp, cx, 0, dentes.width - cx, dentes.height, cx, 0, dentes.width - cx, dentes.height); g.restore(); };
+  fd.src = DENTES.img; }
+
+const im = new Image();
+im.onload = ()=>{
+  IW = base.width = quadro.width = mascara.width = grade.width = im.width; IH = base.height = quadro.height = mascara.height = grade.height = im.height;
+  bx.drawImage(im, 0, 0);
+  tiraOlheira();
+  if (R.sinal) achataSinal();
+  if (!/antigo/.test(location.search)){ tiraPonto(672, 581, 3);       // ponto embaixo do olho que nao existe no rosto dele
+    pintas([[858, 625, 1.8], [618, 672, 2.4, 1.5, 60], [793, 527, 2.1, 1.5, 70]]); }   // ponta do nariz (bolinha menor); bochecha e canto do olho ovais
+  if (R.barba) arrumaBarba();
+  const d = BD = bx.getImageData(0, 0, IW, IH).data;
+  const c = (x,y)=>{ const i = (y*IW + x)*4; return [d[i], d[i+1], d[i+2]]; };
+  const k = [c(5,5), c(IW-6,5), c(5,IH-6), c(IW-6,IH-6)].reduce((a,b)=>a.map((v,i)=>v+b[i]/4), [0,0,0]).map(Math.round);
+  corFundo = `rgb(${k})`; document.body.style.background = corFundo;
+  // mascara: apaga so as beiradas do recorte (o fundo da imagem ja e escuro como a pagina)
+  // laterais e topo bem esfumados (em tela larga a borda da imagem nao pode aparecer); embaixo, menos (ombros)
+  const m = mascara.getContext('2d'), BL = Math.round(IW*0.2), BT = Math.round(IH*0.12), BB = 90; m.fillStyle = '#000'; m.fillRect(0, 0, IW, IH); m.globalCompositeOperation = 'destination-out';
+  for (const [x0,y0,x1,y1,rx,ry,rw,rh] of [[0,0,BL,0,0,0,BL,IH],[IW,0,IW-BL,0,IW-BL,0,BL,IH],[0,0,0,BT,0,0,IW,BT],[0,IH,0,IH-BB,0,IH-BB,IW,BB]]){
+    const g = m.createLinearGradient(x0,y0,x1,y1); g.addColorStop(0,'rgba(0,0,0,1)'); g.addColorStop(0.5,'rgba(0,0,0,0.55)'); g.addColorStop(1,'rgba(0,0,0,0)'); m.fillStyle = g; m.fillRect(rx,ry,rw,rh); }
+  // soma o contorno do busto (onde a imagem e mais clara que o fundo): cabelo e ombros nunca somem
+  { const kL = 0.3*k[0] + 0.59*k[1] + 0.11*k[2], lm = document.createElement('canvas'); lm.width = IW; lm.height = IH;
+    const lx = lm.getContext('2d'), li = lx.createImageData(IW, IH), lq = li.data;
+    for (let i = 0; i < IW*IH; i++){ const L = 0.3*d[i*4] + 0.59*d[i*4+1] + 0.11*d[i*4+2]; lq[i*4+3] = Math.max(0, Math.min(255, (L - kL - 10)*7)); }
+    lx.putImageData(li, 0, 0); m.globalCompositeOperation = 'source-over'; m.filter = 'blur(10px)'; m.drawImage(lm, 0, 0); m.filter = 'none';
+    // a beirada de baixo continua esfumada
+    m.globalCompositeOperation = 'destination-out'; const g2 = m.createLinearGradient(0, IH, 0, IH - BB); g2.addColorStop(0, 'rgba(0,0,0,1)'); g2.addColorStop(1, 'rgba(0,0,0,0)'); m.fillStyle = g2; m.fillRect(0, IH - BB, IW, BB); }
+  // pontos para o estilo particulas (so onde ha luz)
+  for (let y=0; y<IH; y+=4) for (let x=0; x<IW; x+=4){ const [r,gg,b] = c(x,y), L = 0.3*r + 0.59*gg + 0.11*b;
+    if (L > k[1] + 18 && x > 40 && x < IW-40 && y > 40 && y < IH-40) PONTOS.push([x, y, `rgba(${r},${gg},${b},`, Math.random()*6.28]); }
+  { const gx = grade.getContext('2d'), gi = gx.createImageData(IW, IH), q = gi.data, G = Math.round(18*S);
+    for (let y = 0; y < IH; y++) for (let x = 0; x < IW; x++){ if (x % G && y % G) continue;
+      const [r,gg,b] = c(x,y), L = 0.3*r + 0.59*gg + 0.11*b, a = Math.min(1, Math.max(0, (L - k[1] - 25)/90)); if (!a) continue;
+      const i = (y*IW + x)*4; q[i] = 140; q[i+1] = 230; q[i+2] = 255; q[i+3] = Math.round(a*200); }
+    gx.putImageData(gi, 0, 0); }
+  tam(); requestAnimationFrame(anima);
+};
+im.src = BUSTO.img;
+
+// olheira: compara o tom de baixo do olho com o da bochecha e clareia so a diferenca (a textura da pele fica)
+function tiraOlheira(){
+  const caixa = [R.olhos[0][0] - 95*S, R.palpBaixo, R.olhos[1][0] + 95*S, R.palpBaixo + 75*S].map(Math.round);
+  const [x0, y0, x1, y1] = caixa, w = x1 - x0, h = y1 - y0, img = bx.getImageData(x0, y0, w, h), q = img.data;
+  const L = new Float32Array(w*h); for (let i = 0; i < w*h; i++) L[i] = 0.3*q[i*4] + 0.59*q[i*4+1] + 0.11*q[i*4+2];
+  // tom medio (desfocado), para enxergar a mancha e a dobra e nao os pontinhos da pele
+  const borra = (a, r)=>{ const b = new Float32Array(w*h), c = new Float32Array(w*h);
+    for (let y = 0; y < h; y++){ let s = 0, n = 0; for (let x = -r; x < w; x++){ if (x + r < w){ s += a[y*w + x + r]; n++; } if (x - r - 1 >= 0){ s -= a[y*w + x - r - 1]; n--; } if (x >= 0) b[y*w + x] = s/n; } }
+    for (let x = 0; x < w; x++){ let s = 0, n = 0; for (let y = -r; y < h; y++){ if (y + r < h){ s += b[(y + r)*w + x]; n++; } if (y - r - 1 >= 0){ s -= b[(y - r - 1)*w + x]; n--; } if (y >= 0) c[y*w + x] = s/n; } }
+    return c; };
+  const m = borra(borra(L, Math.round(6*S)), Math.round(4*S));
+  // tom de referencia: a bochecha logo abaixo
+  let ref = 0, n = 0; for (let y = h - Math.round(12*S); y < h; y++) for (let x = 0; x < w; x++){ ref += m[y*w + x]; n++; } ref /= n;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++){
+    const X = x + x0, Y = y + y0; let peso = 0;
+    for (const [ex] of R.olhos){ const dx = (X - ex)/(78*S), dy = (Y - (R.palpBaixo + 24*S))/(30*S), r = Math.sqrt(dx*dx + dy*dy); peso = Math.max(peso, r < 1 ? 0.5 + 0.5*Math.cos(Math.PI*r) : 0); }
+    peso *= Math.min(1, Math.max(0, (Y - R.palpBaixo - 3*S)/(7*S)));      // nao mexe nos cilios de baixo
+    if (!peso) continue; const i = y*w + x, sobe = Math.max(0, ref - m[i])*peso*0.92; if (!sobe) continue;
+    const f = (L[i] + sobe)/Math.max(8, L[i]); for (let j = 0; j < 3; j++) q[i*4+j] = Math.min(255, q[i*4+j]*f); }
+  bx.putImageData(img, x0, y0); }
+
+// sinal: puxa para o tom da pele em volta e deixa so uma manchinha plana (tira o volume e a sombra)
+function achataSinal(){
+  const [cx, cy, r] = R.sinal, R2 = Math.ceil(r*2.6), x0 = cx - R2, y0 = cy - R2, w = 2*R2 + 1, img = bx.getImageData(x0, y0, w, w), q = img.data;
+  let a = [0,0,0], n = 0;                                            // tom da pele: anel em volta
+  for (let y = 0; y < w; y++) for (let x = 0; x < w; x++){ const d = Math.hypot(x - R2, y - R2); if (d > r*1.9 && d <= R2){ const i = (y*w + x)*4; a[0] += q[i]; a[1] += q[i+1]; a[2] += q[i+2]; n++; } }
+  a = a.map(v=>v/n);
+  for (let y = 0; y < w; y++) for (let x = 0; x < w; x++){
+    const d = Math.hypot(x - R2, (y - R2)*0.85 - 1), i = (y*w + x)*4;      // um pouco esticado para baixo: pega a sombra
+    const peso = d < r*0.7 ? 0.72 : d < r*1.9 ? 0.72*(0.5 + 0.5*Math.cos(Math.PI*(d - r*0.7)/(r*1.2))) : 0;
+    const fica = d < r*0.7 ? 0.72 : peso;                             // no miolo fica 28% do sinal: manchinha fraca
+    for (let j = 0; j < 3; j++) q[i+j] = q[i+j]*(1 - fica) + a[j]*fica; }
+  bx.putImageData(img, x0, y0); }
+
+// pintas: manchinha escura, plana e de borda suave (sem volume)
+function pintas(lista){
+  for (const [cx, cy, r, oval = 1, ang = 0] of lista){              // oval: quanto e mais comprida; ang: inclinacao em graus
+    const R2 = Math.ceil(r*oval*2), x0 = cx - R2, y0 = cy - R2, w = 2*R2 + 1, img = bx.getImageData(x0, y0, w, w), q = img.data, co = Math.cos(ang*Math.PI/180), se = Math.sin(ang*Math.PI/180);
+    for (let y = 0; y < w; y++) for (let x = 0; x < w; x++){ const u = (x - R2)*co + (y - R2)*se, v = -(x - R2)*se + (y - R2)*co, d = Math.hypot(u/oval, v)/r; if (d >= 2) continue;
+      const f = 1 - 0.5*(d < 1 ? 1 : 0.5 + 0.5*Math.cos(Math.PI*(d - 1))), i = (y*w + x)*4;
+      for (let j = 0; j < 3; j++) q[i+j] *= f; }
+    bx.putImageData(img, x0, y0); } }
+
+// tira um pontinho: pinta por cima com o tom da pele em volta
+function tiraPonto(cx, cy, r){
+  const R2 = Math.ceil(r*3), x0 = cx - R2, y0 = cy - R2, w = 2*R2 + 1, img = bx.getImageData(x0, y0, w, w), q = img.data;
+  let a = [0,0,0], n = 0;
+  for (let y = 0; y < w; y++) for (let x = 0; x < w; x++){ const d = Math.hypot(x - R2, y - R2); if (d > r*2 && d <= R2){ const i = (y*w + x)*4; for (let j = 0; j < 3; j++) a[j] += q[i+j]; n++; } }
+  a = a.map(v=>v/n);
+  for (let y = 0; y < w; y++) for (let x = 0; x < w; x++){ const d = Math.hypot(x - R2, y - R2), i = (y*w + x)*4;
+    const k = d < r*1.3 ? 1 : d < r*2 ? 0.5 + 0.5*Math.cos(Math.PI*(d - r*1.3)/(r*0.7)) : 0;
+    for (let j = 0; j < 3; j++) q[i+j] = q[i+j]*(1 - k) + a[j]*k; }
+  bx.putImageData(img, x0, y0); }
+
+// barba: troca os riscos borrados por fios curtos e densos (como a barba de verdade: curta, cheia, com fios claros)
+function arrumaBarba(){
+  const dd = bx.getImageData(0, 0, IW, IH).data, Lm = (x,y)=>{ const i = (y*IW + x)*4; return 0.3*dd[i] + 0.59*dd[i+1] + 0.11*dd[i+2]; };
+  const area = new Path2D(); R.barba.forEach(([x,y],i)=> i ? area.lineTo(x,y) : area.moveTo(x,y)); area.closePath();
+  const [mx, my] = R.boca, [x0, y0, x1, y1] = R.barbaCaixa;
+  // mascara suave: a area da barba com borda esfumada, sem os labios
+  const ms = document.createElement('canvas'); ms.width = IW; ms.height = IH; const mg = ms.getContext('2d');
+  mg.filter = `blur(${10*S}px)`; mg.fillStyle = '#000'; mg.fill(area);
+  mg.globalCompositeOperation = 'destination-out'; mg.beginPath(); mg.ellipse(mx, my + 14*S, 72*S, 26*S, 0, 0, 7); mg.fill();
+  // fios curtos numa camada separada
+  const fi = document.createElement('canvas'); fi.width = IW; fi.height = IH; const fg = fi.getContext('2d'); fg.lineCap = 'round';
+  for (let n = 0; n < 70000; n++){
+    const x = x0 + Math.random()*(x1-x0), y = y0 + Math.random()*(y1-y0);
+    const L = Lm(x|0, y|0), b = Math.min(1, Math.max(0, (105 - L)/50)); if (Math.random() > b) continue;
+    const bigode = y < my, lado = (x - mx)/(110*S);
+    const ang = Math.PI/2 + (bigode ? 0.7*Math.max(-1, Math.min(1, lado)) : -0.3*Math.max(-1.3, Math.min(1.3, lado*0.6))) + (Math.random()-0.5)*0.6;
+    const len = (2.5 + Math.random()*4)*S, claro = Math.random() < 0.14;
+    fg.strokeStyle = claro ? `rgba(150,220,236,${0.18 + Math.random()*0.2})` : `rgba(4,22,30,${0.1 + 0.22*b*Math.random()})`;
+    fg.lineWidth = claro ? 0.7 : 0.9 + Math.random()*0.4;
+    fg.beginPath(); fg.moveTo(x, y); fg.lineTo(x + Math.cos(ang)*len, y + Math.sin(ang)*len); fg.stroke(); }
+  fg.globalCompositeOperation = 'destination-in'; fg.drawImage(ms, 0, 0);
+  bx.drawImage(fi, 0, 0); }
+
+// particulas do fundo
+const ESTRELAS = Array.from({length: 140}, ()=>({x: Math.random(), y: Math.random(), r: 0.6 + Math.random()*1.8, v: 0.002 + Math.random()*0.006, a: 0.15 + Math.random()*0.6, f: Math.random()*6.28}));
+function tam(){ const p = devicePixelRatio; for (const c of [fundo, holo]){ c.width = innerWidth*p; c.height = innerHeight*p; } }
+addEventListener('resize', tam);
+
+// ---------- estados ----------
+let estado = 'parado', estilo = 0;
+const FRASES = ['Pode falar.', 'Bom dia, Arnold. Em Vitória faz 26 graus.', 'Abrindo o Notion.', 'Missão cumprida.'];
+function muda(e){ estado = e;
+  document.getElementById('estado').textContent = {parado:'ONLINE', ouvindo:'OUVINDO', pensando:'PENSANDO', falando:'FALANDO'}[e];
+  document.querySelectorAll('[data-e]').forEach(b=>b.classList.toggle('on', b.dataset.e===e));
+  const f = document.getElementById('fala'), demo = !ligado && !/limpo/.test(location.search);   // frases de exemplo so na demonstracao
+  f.textContent = e==='falando' && demo ? FRASES[Math.floor(Math.random()*FRASES.length)] : ''; f.style.opacity = e==='falando' && demo ? 1 : 0; }
+window.estadoSoldado = e=>{ clearInterval(auto); manual = Date.now() + 8000; muda(e); };   // clique manual vale por 8 s
+// demonstracao (troca de estado sozinho) so quando nao esta ligado ao Soldado e nao e fundo de tela
+const fundoDeTela = /limpo/.test(location.search);
+let auto = fundoDeTela ? 0 : setInterval(()=>{ if (!ligado){ const o = ['parado','ouvindo','pensando','falando']; muda(o[(o.indexOf(estado)+1)%4]); } }, 6000);
+// ligado ao Soldado: o ouvir.py conta o estado por um canal so dentro do PC (porta 47822)
+let ligado = false, manual = 0, notasTela = /notasteste/.test(location.search) ? [{t: 'Comprar café', quando: '06/12 14:10'}, {t: 'Ligar para a loja do centro sobre o estoque de sábado', quando: '06/12 14:12'}, {t: 'Revisar o site da BLESSAINT', quando: '06/12 14:15'}] : [];
+async function perguntaSoldado(){
+  try { const r = await fetch('http://127.0.0.1:47822/estado', {cache: 'no-store'}); const j = await r.json();
+    ligado = true; if (Date.now() > manual && j.estado !== estado) muda(j.estado); if (!/notasteste/.test(location.search)) notasTela = j.notas || []; }
+  catch(e){ if (ligado){ ligado = false; muda('parado'); } }
+  setTimeout(perguntaSoldado, ligado ? 150 : 3000); }
+perguntaSoldado();
+document.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>window.estadoSoldado(b.dataset.e));
+// estilo: clicar no ligado volta ao realista
+document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{ estilo = estilo === +b.dataset.m ? 0 : +b.dataset.m; document.querySelectorAll('[data-m]').forEach(x=>x.classList.toggle('on', +x.dataset.m===estilo)); });
+const bc = document.getElementById('cen'); bc.classList.add('on'); bc.onclick=()=>{ cenario = !cenario; bc.classList.toggle('on', cenario); };
+addEventListener('keydown', e=>{ const m = {1:'parado',2:'ouvindo',3:'pensando',4:'falando'}[e.key]; if (m) window.estadoSoldado(m); });
+if (location.hash.length > 1) window.estadoSoldado(location.hash.slice(1)); else muda('parado');
+
+// ---------- quadro: boca abrindo ao falar (com dentes) + piscar natural ----------
+let proxPisca = 2, abre = 0;
+// quanto cada ponto desce: perto da boca so o meio do labio (cantos parados); mais embaixo o queixo inteiro
+const BOCH = 55, LAB = 22, SOBE_LAB = 0.3;   // bochecha que estica acima da boca; altura do labio de cima e quanto ele sobe
+function desce(x, y){ const [mx, my] = R.boca, L = R.bocaLarg, dx = Math.abs(x-mx);
+  const labio = Math.max(0, 1 - ((x-mx)/L)**2);                                  // zero nos cantos da boca
+  const queixo = 0.5 + 0.5*Math.cos(Math.PI*Math.min(1, dx/(178*S)));            // maxilar: o queixo desce inteiro, as laterais menos
+  const boch = Math.min(1, Math.max(0, (dx - L*0.8)/(L*0.7))) * (0.5 + 0.5*Math.cos(Math.PI*Math.min(1, dx/(185*S))));  // bochecha: dos cantos da boca para fora
+  const t = Math.min(1, Math.max(0, (y - my)/(45*S)));                           // 0 no labio, 1 no queixo
+  const sobe = Math.min(1, Math.max(0, (y - (my - BOCH*S))/(BOCH*S)));             // a bochecha comeca a esticar acima da boca
+  const fim = Math.min(1, Math.max(0, (R.queixo + 45*S - y)/(40*S)));            // volta a zero embaixo do queixo
+  const b = boch*0.45*sobe;
+  const labCima = Math.max(0, 1 - ((x-mx)/(L*0.9))**2) * Math.min(1, Math.max(0, (y - (my - LAB*S))/(LAB*S)));   // labio de cima sobe um pouco
+  return (y < my ? b - SOBE_LAB*labCima : labio*(1-t) + Math.max(queixo*t, b*(1-t))) * fim; }
+function montaQuadro(t, voz){
+  qx.globalCompositeOperation = 'source-over'; qx.drawImage(base, 0, 0);
+  abre += (voz*14*S - abre)*0.35;                                   // abertura da boca em pixels
+  const [mx, my] = R.boca, L = R.bocaLarg;
+  if (abre > 0.5){
+    // 1) dentro da boca: escuro, no formato exato da abertura
+    qx.beginPath(); qx.moveTo(mx-L, my); for (let x = mx-L; x <= mx+L; x += 2) qx.lineTo(x, my + abre*desce(x, my) + 1); for (let x = mx+L; x >= mx-L; x -= 2) qx.lineTo(x, my + abre*desce(x, my - 0.01) - 0.5); qx.closePath();
+    qx.save(); qx.clip();
+    const gi = qx.createLinearGradient(0, my, 0, my + abre + 2); gi.addColorStop(0, '#12404e'); gi.addColorStop(1, '#0b2c37'); qx.fillStyle = gi; qx.fillRect(mx-L, my-2, 2*L, abre+6);
+    // 2) dentes de cima de verdade (foto 19), escalados para a largura da boca
+    const kd = L/DENTES.meia, dl = mx - (DENTES.boca[0] - DT.x)*kd;
+    qx.globalAlpha = 0.95; qx.drawImage(dentes, dl, my - 3*S - abre*SOBE_LAB*0.7, DT.w*kd, DT.h*kd);   // dentes sobem junto com o labio qx.globalAlpha = 1;
+    // cantos da boca mais escuros (como na foto)
+    const gc = qx.createRadialGradient(mx, my, L*0.45, mx, my, L*1.05); gc.addColorStop(0, 'rgba(10,40,52,0)'); gc.addColorStop(1, 'rgba(10,40,52,0.85)');
+    qx.fillStyle = gc; qx.fillRect(mx-L, my-4, 2*L, abre+10);
+    qx.restore();
+    // 3) labio de baixo e queixo descem (colunas finas, deslocamento continuo: sem degraus nas laterais)
+    // cada coluna de 1 px desce em 3 faixas esticadas (labio->queixo, queixo, embaixo do queixo): borda lisa e rapido
+    const ys = [my - BOCH*S, my - LAB*S, my, my + 45*S, R.queixo + 5*S, R.queixo + 45*S];
+    for (let x = Math.round(mx-190*S); x < mx+190*S; x++){ const o = ys.map(y=>abre*desce(x + 0.5, y)); if (Math.max(...o) < 0.15) continue;
+      const cima = abre*desce(x + 0.5, my - 0.01);                 // labio de cima: so a bochecha mexe, o labio fica
+      for (let k = 0; k < 5; k++){ const fimK = k === 1 ? cima : o[k+1];
+        qx.drawImage(base, x, ys[k], 1, ys[k+1] - ys[k], x - 0.3, ys[k] + o[k], 1.6, ys[k+1] - ys[k] + fimK - o[k] + 0.6); } }
+  }
+  // piscar: so a palpebra de cima desce (a pele da palpebra estica, a linha dos cilios vai na ponta); a sobrancelha fica parada
+  if (t > proxPisca){ const p = (t - proxPisca)/0.3;                 // piscar de verdade: fecha rapido (0,1 s), abre mais devagar
+    if (p >= 1){ proxPisca = t + (Math.random() < 0.15 ? 0.35 : 2.5 + Math.random()*4); }   // as vezes pisca duas vezes
+    else { const fecha = p < 0.33 ? (p/0.33)**2 : p < 0.43 ? 1 : 1 - ((p - 0.43)/0.57)**0.7*1;   // fecha acelerando, segura, abre
+      piscaOlhos(Math.max(0, Math.min(1, fecha))); } }
+}
+// desenha os dois olhos com a palpebra fechada ate "fecha" (0 aberto, 1 fechado)
+function piscaOlhos(fecha){ if (!R.palpebra) return;
+  const P = R.palpebra;
+  P.cx.forEach((cx, olho)=>{
+    const ladoExt = olho === 0 ? -1 : 1;                           // de que lado fica o canto de fora
+    const linha = x=>{ const u = (x - cx)/P.hw, ext = (u*ladoExt + 1)/2; return { u, base: P.int + (P.ext - P.int)*ext }; };
+    const borda = [];
+    for (let x = Math.round(cx - P.hw); x <= cx + P.hw; x++){
+      const { u, base } = linha(x), arco = 1 - u*u; if (arco <= 0) continue;
+      const cima = base - P.Hu*arco, alvo = base + P.Hd*0.85*arco, ponta = cima + (alvo - cima)*fecha;
+      borda.push([x, ponta, cima]); if (ponta - cima < 0.3) continue;
+      // pele da palpebra: o tom medio da pele logo acima dos cilios, liso (sem esticar brilhos)
+      let r = 0, g = 0, b = 0; for (let y = Math.round(cima - 10*S); y < cima - 4*S; y++){ const i = (y*IW + x)*4; r += BD[i]; g += BD[i+1]; b += BD[i+2]; }
+      const n = Math.max(1, Math.round(6*S)); qx.fillStyle = `rgb(${r/n|0},${g/n|0},${b/n|0})`; qx.fillRect(x - 0.3, cima - 1.5, 1.6, ponta - cima + 2); }
+    // volume: a palpebra fica um pouco mais escura perto dos cilios (o olho e redondo por baixo)
+    if (fecha > 0.05){ qx.save(); qx.beginPath(); borda.forEach(([x, , c], i)=> i ? qx.lineTo(x, c - 1.5) : qx.moveTo(x, c - 1.5)); for (let i = borda.length - 1; i >= 0; i--) qx.lineTo(borda[i][0], borda[i][1]); qx.closePath();
+      const yc = Math.min(...borda.map(v=>v[2])), yp = Math.max(...borda.map(v=>v[1])), gs = qx.createLinearGradient(0, yc, 0, yp);
+      gs.addColorStop(0, 'rgba(4,25,35,0)'); gs.addColorStop(0.55, 'rgba(4,25,35,0.08)'); gs.addColorStop(1, 'rgba(4,25,35,0.35)'); qx.fillStyle = gs; qx.fill(); qx.restore(); }
+    // linha dos cilios na ponta da palpebra, com sombra suave embaixo
+    qx.save(); qx.lineCap = 'round'; qx.lineJoin = 'round';
+    qx.beginPath(); borda.forEach(([x, y], i)=> i ? qx.lineTo(x, y) : qx.moveTo(x, y));
+    qx.strokeStyle = `rgba(6,30,40,${0.25*fecha})`; qx.lineWidth = 5*S; qx.stroke();
+    qx.strokeStyle = 'rgba(4,22,30,0.85)'; qx.lineWidth = 1.8*S; qx.stroke(); qx.restore(); }); }
+// ---------- painel de holograma: chao, cantos e laterais (para telas largas) ----------
+const NOMES = {parado: 'ONLINE', ouvindo: 'OUVINDO', pensando: 'PENSANDO', falando: 'FALANDO'};
+const DIAS = ['DOM','SEG','TER','QUA','QUI','SEX','SÁB'], MESES = ['JAN','FEV','MAR','ABR','MAI','JUN','JUL','AGO','SET','OUT','NOV','DEZ'];
+let giro = 0, ondas = new Array(36).fill(0);
+let NOTAS_CAIXA = null;   // onde as notas foram desenhadas (o busto some suave ali, para o ombro nao cobrir as notas)
+function painel(t, voz){
+  NOTAS_CAIXA = null;
+  const W = fundo.width, H = fundo.height, p = devicePixelRatio, cx = W/2, cor = a=>`rgba(90,195,235,${a})`;
+  const largo = W/H > 1.6;
+  // 1) chao holografico em perspectiva, de ponta a ponta
+  const hz = H*0.86, vy = H*0.55; fx.save(); fx.beginPath(); fx.rect(0, hz, W, H - hz); fx.clip(); fx.lineWidth = p;
+  for (let i = -30; i <= 30; i++){ const xb = cx + i*H*0.16, a = 0.14*(1 - Math.abs(i)/31);
+    fx.strokeStyle = cor(a); fx.beginPath(); fx.moveTo(cx + (xb - cx)*(hz - vy)/(H - vy), hz); fx.lineTo(xb, H); fx.stroke(); }
+  for (let k = 0; k < 10; k++){ const f = (k + (t*0.35) % 1)/10, y = hz + (H - hz)*f*f;
+    fx.strokeStyle = cor(0.05 + 0.13*f); fx.beginPath(); fx.moveTo(0, y); fx.lineTo(W, y); fx.stroke(); }
+  const gz = fx.createLinearGradient(0, hz, 0, hz + (H - hz)*0.5); gz.addColorStop(0, corFundo); gz.addColorStop(1, 'rgba(0,0,0,0)');
+  fx.fillStyle = gz; fx.fillRect(0, hz, W, H - hz); fx.restore();
+  // brilho do chao embaixo do busto
+  fx.save(); fx.scale(1, 0.18); const zy = hz/0.18, gb = fx.createRadialGradient(cx, zy, 0, cx, zy, W*0.3);   // elipse achatada no chao
+  gb.addColorStop(0, 'rgba(60,170,220,0.16)'); gb.addColorStop(1, 'rgba(60,170,220,0)'); fx.fillStyle = gb; fx.fillRect(cx - W*0.3, zy - W*0.3, W*0.6, W*0.6); fx.restore();
+  // 2) cantoneiras e informacoes nos cantos
+  const m = 26*p, L = 70*p; fx.strokeStyle = cor(0.45); fx.lineWidth = 1.5*p;
+  for (const [x, y, sx, sy] of [[m, m, 1, 1], [W - m, m, -1, 1], [m, H - m, 1, -1], [W - m, H - m, -1, -1]]){
+    fx.beginPath(); fx.moveTo(x, y + sy*L); fx.lineTo(x, y); fx.lineTo(x + sx*L, y); fx.stroke(); }
+  if (!BLOQUEIO && !NOVAABA){
+  const d = new Date(), hh = String(d.getHours()).padStart(2,'0'), mm = String(d.getMinutes()).padStart(2,'0');
+  fx.font = `${13*p}px Consolas, monospace`; fx.fillStyle = cor(0.75); fx.textBaseline = 'middle';
+  fx.textAlign = 'left';  if (LIMPO) fx.fillText(`SOLDADO // ${NOMES[estado]}`, m + 14*p, m + 16*p);   // com botoes, o titulo ja esta no #topo (nao repete)
+  fx.fillText(`${DIAS[d.getDay()]} ${String(d.getDate()).padStart(2,'0')} ${MESES[d.getMonth()]} ${d.getFullYear()}`, m + 14*p, H - m - 16*p);
+  fx.textAlign = 'right'; fx.fillText(ligado ? 'LIGADO AO SOLDADO' : 'SEM SINAL DO SOLDADO', W - m - 14*p, H - m - 16*p);
+  fx.font = `${30*p}px Consolas, monospace`; fx.fillStyle = cor(0.85); fx.fillText(`${hh}${d.getSeconds() % 2 ? ':' : ' '}${mm}`, W - m - 14*p, m + 22*p); }
+  if (!largo || NOVAABA) return;
+  // 3) esquerda: anel do estado (gira mais rapido pensando)
+  const ex = W*0.17, ey = H*0.47, r = H*0.15;
+  giro += ({parado: 0.004, ouvindo: 0.01, pensando: 0.05, falando: 0.016}[estado]);
+  fx.lineWidth = 1.2*p; fx.strokeStyle = cor(0.18); fx.beginPath(); fx.arc(ex, ey, r, 0, 7); fx.stroke();
+  fx.strokeStyle = cor(0.12); fx.beginPath(); fx.arc(ex, ey, r*0.78, 0, 7); fx.stroke();
+  fx.lineWidth = 3*p; fx.strokeStyle = cor(estado === 'parado' ? 0.35 : 0.8);
+  for (let k = 0; k < 3; k++){ fx.beginPath(); fx.arc(ex, ey, r, giro + k*2.094, giro + k*2.094 + 0.9); fx.stroke(); }
+  fx.lineWidth = 1.5*p; fx.strokeStyle = cor(0.5); fx.beginPath(); fx.arc(ex, ey, r*0.78, -giro*1.6, -giro*1.6 + 1.6); fx.stroke();
+  for (let k = 0; k < 60; k++){ const a = k/60*6.283, r1 = r*1.08, r2 = r*(k % 5 ? 1.12 : 1.17);   // marcacoes em volta
+    fx.strokeStyle = cor(k % 5 ? 0.15 : 0.35); fx.lineWidth = p; fx.beginPath(); fx.moveTo(ex + Math.cos(a)*r1, ey + Math.sin(a)*r1); fx.lineTo(ex + Math.cos(a)*r2, ey + Math.sin(a)*r2); fx.stroke(); }
+  fx.textAlign = 'center'; fx.font = `${12*p}px Consolas, monospace`; fx.fillStyle = cor(0.55); fx.fillText(BLOQUEIO ? 'SISTEMA' : 'ESTADO', ex, ey - r*0.22);
+  fx.font = `${24*p}px Bahnschrift, 'Segoe UI', sans-serif`; fx.fillStyle = estado === 'parado' ? cor(0.7) : 'rgba(170,235,255,0.95)'; fx.fillText(BLOQUEIO ? 'SOLDADO' : NOMES[estado], ex, ey + r*0.08);
+  // 4) direita: barras de voz (mexem com a fala; respiram ouvindo)
+  const vx = W*0.83, vy2 = H*0.47, larg = H*0.42, n = ondas.length, bw = larg/n;
+  for (let k = 0; k < n; k++){ const meio = 1 - Math.abs(k - (n-1)/2)/(n/2);
+    const alvo = estado === 'falando' ? (0.15 + 0.85*voz*(0.4 + 0.6*Math.abs(Math.sin(t*7 + k*1.7))))*meio
+               : estado === 'ouvindo' ? (0.1 + 0.12*Math.abs(Math.sin(t*3 + k*0.5)))*meio
+               : estado === 'pensando' ? 0.06 + 0.1*Math.max(0, Math.sin(t*6 - k*0.45)) : 0.03;
+    ondas[k] += (alvo - ondas[k])*0.25; const h = Math.max(2*p, ondas[k]*H*0.22);
+    fx.fillStyle = cor(0.25 + 0.6*ondas[k]); fx.fillRect(vx - larg/2 + k*bw + bw*0.2, vy2 - h/2, bw*0.6, h); }
+  fx.strokeStyle = cor(0.15); fx.lineWidth = p; fx.strokeRect(vx - larg/2 - 14*p, vy2 - H*0.15, larg + 28*p, H*0.3);
+  fx.font = `${12*p}px Consolas, monospace`; fx.fillStyle = cor(0.55); fx.fillText('VOZ', vx, vy2 - H*0.15 - 12*p);
+  // com a barra de botoes na tela, as notas terminam acima dela
+  const barra = document.getElementById('barra'), fimNotas = LIMPO ? H*0.86 : Math.min(H*0.86, barra.getBoundingClientRect().top*p - 14*p);
+  if (!BLOQUEIO){ const nx = vx - larg/2 - 14*p, ny = vy2 + H*0.15 + 34*p;
+    notas(t, nx, ny, larg + 28*p, fimNotas - ny - 10*p, p, cor);
+    if (notasTela.length) NOTAS_CAIXA = {x: nx, y: ny - 30*p}; }
+  // 5) linhas que ligam os paineis ao busto
+  fx.strokeStyle = cor(0.14); fx.lineWidth = p; fx.setLineDash([4*p, 6*p]);
+  fx.beginPath(); fx.moveTo(ex + r*1.2, ey); fx.lineTo(W*0.33, ey); fx.moveTo(vx - larg/2 - 14*p, vy2); fx.lineTo(W*0.67, vy2); fx.stroke(); fx.setLineDash([]);
+  for (const x of [W*0.33, W*0.67]){ fx.fillStyle = cor(0.5 + 0.3*Math.sin(t*3)); fx.beginPath(); fx.arc(x, ey, 3*p, 0, 7); fx.fill(); }
+}
+
+// ---------- notas adesivas ("Soldado, anota ..."): cartoes de vidro embaixo do painel VOZ ----------
+function quebra(txt, larg, max){ const linhas = []; let l = '';
+  for (const w of txt.split(' ')){ const t2 = l ? l + ' ' + w : w; if (fx.measureText(t2).width > larg && l){ linhas.push(l); l = w; } else l = t2; }
+  if (l) linhas.push(l); if (linhas.length > max){ linhas.length = max; linhas[max-1] = linhas[max-1].replace(/.{0,2}$/, '…'); } return linhas; }
+function notas(t, x, y, w, h, p, cor){
+  if (!notasTela.length) return;
+  fx.textAlign = 'center'; fx.font = `${12*p}px Consolas, monospace`; fx.fillStyle = cor(0.55); fx.fillText('NOTAS', x + w/2, y - 12*p);
+  const lista = notasTela.slice(-4).reverse(), col = 2, gap = 12*p, cw = (w - gap)/col, ch = (h - gap)/2;
+  lista.forEach((n, i)=>{ const cx = x + (i % col)*(cw + gap), cy = y + Math.floor(i/col)*(ch + gap), inc = ((i*37) % 5 - 2)*0.004;
+    fx.save(); fx.translate(cx + cw/2, cy + ch/2); fx.rotate(inc); fx.translate(-cw/2, -ch/2);
+    const gv = fx.createLinearGradient(0, 0, 0, ch); gv.addColorStop(0, 'rgba(40,120,160,0.16)'); gv.addColorStop(1, 'rgba(20,70,100,0.08)');
+    fx.fillStyle = gv; fx.fillRect(0, 0, cw, ch); fx.strokeStyle = cor(0.35); fx.lineWidth = p; fx.strokeRect(0, 0, cw, ch);
+    fx.fillStyle = cor(0.8); fx.fillRect(0, 0, cw*0.3, 2*p);                                           // faixa no topo (como a cola da nota)
+    fx.fillStyle = cor(0.6 + 0.3*Math.sin(t*2 + i)); fx.beginPath(); fx.arc(cw - 10*p, 10*p, 3*p, 0, 7); fx.fill();   // luzinha
+    fx.textAlign = 'left'; fx.font = `${15*p}px 'Segoe UI', sans-serif`; fx.fillStyle = 'rgba(215,245,255,0.92)';
+    const ls = quebra(n.t, cw - 24*p, Math.max(1, Math.floor((ch - 34*p)/(19*p)))); ls.forEach((l, k)=> fx.fillText(l, 12*p, 22*p + k*19*p));
+    fx.font = `${10*p}px Consolas, monospace`; fx.fillStyle = cor(0.45); fx.fillText(n.quando || '', 12*p, ch - 10*p);
+    fx.restore(); });
+  if (notasTela.length > 4){ fx.textAlign = 'right'; fx.font = `${11*p}px Consolas, monospace`; fx.fillStyle = cor(0.5); fx.fillText(`+${notasTela.length - 4} notas`, x + w, y + h + 12*p); } }
+
+// ---------- animacao ----------
+let brilho = 1;
+function anima(ms){
+  const t = ms/1000, W = holo.width, H = holo.height, p = devicePixelRatio;
+  // fundo: particulas subindo devagar
+  fx.fillStyle = corFundo; fx.fillRect(0, 0, W, H);
+  for (const s of ESTRELAS){ s.y -= s.v*0.016; if (s.y < -0.02){ s.y = 1.02; s.x = Math.random(); }
+    fx.fillStyle = `rgba(70,190,235,${s.a*(0.6+0.4*Math.sin(t*1.5+s.f))})`; fx.beginPath(); fx.arc(s.x*W, s.y*H, s.r*p, 0, 7); fx.fill(); }
+  if (cenario){ const cx = W/2, cy = H*0.47, rr = Math.min(W, H);
+    const gl = fx.createRadialGradient(cx, cy, 0, cx, cy, rr*0.55); gl.addColorStop(0, 'rgba(30,110,150,0.22)'); gl.addColorStop(1, 'rgba(30,110,150,0)');
+    fx.fillStyle = gl; fx.fillRect(0, 0, W, H); fx.lineWidth = p;
+    for (let i = 1; i <= 7; i++){ const r = rr*(0.18 + i*0.065) + (t*6*p) % (rr*0.065);
+      fx.strokeStyle = `rgba(80,170,215,${0.07*(1 - i/8)})`; fx.beginPath(); fx.arc(cx, cy, r, 0, 7); fx.stroke(); } }
+  const voz = estado==='falando' ? Math.max(0, 0.5+0.5*Math.sin(t*9.0)) * (0.55+0.45*Math.abs(Math.sin(t*3.7))) : 0;
+  NOTAS_CAIXA = null; if (cenario) painel(t, voz);
+  brilho += ({parado:1, ouvindo:1.14, pensando:1.04, falando:1.08}[estado] + voz*0.06 - brilho)*0.06;
+  montaQuadro(t, voz);
+  // posicao do busto: centralizado, respirando
+  const alt = H*(BLOQUEIO ? 0.6 : 0.74), k = alt/IH, w = IW*k, x = (W - w)/2, y = H*(BLOQUEIO ? 0.27 : 0.13) + Math.sin(t*1.3)*3*p;
+  hx.setTransform(1,0,0,1,0,0); hx.clearRect(0, 0, W, H); hx.globalCompositeOperation = 'source-over';
+  const pisca = 0.95 + 0.05*Math.sin(t*23)*Math.sin(t*3.1);    // tremidinha de holograma
+  if (estilo === 2){                                             // particulas
+    hx.globalAlpha = 1;
+    for (const [px, py, c, f] of PONTOS){ const a = 0.55 + 0.45*Math.sin(t*2 + f);
+      hx.fillStyle = c + (a*pisca).toFixed(2) + ')'; hx.fillRect(x + (px + Math.sin(t+f)*1.2)*k, y + py*k, 1.6*p, 1.6*p); }
+  } else {
+    hx.globalAlpha = pisca; hx.filter = `brightness(${brilho.toFixed(3)})${estilo===3 ? ' contrast(1.25) saturate(1.4)' : ''}`;
+    hx.drawImage(quadro, x, y, w, alt); hx.filter = 'none';
+    // falha de sinal: de vez em quando uma faixa escorrega para o lado
+    if (Math.sin(t*0.7)*Math.sin(t*1.9) > 0.93){ const fy = (0.2 + 0.6*((t*0.37)%1))*IH, fh = 10 + 30*Math.abs(Math.sin(t*5));
+      hx.drawImage(quadro, 0, fy, IW, fh, x + 8*p*Math.sin(t*40), y + fy*k, w, fh*k); }
+    // linhas de holograma (finas no realista, fortes no contorno)
+    hx.globalAlpha = 1; hx.fillStyle = estilo===3 ? 'rgba(0,0,0,0.55)' : 'rgba(0,0,0,0.16)';
+    const passo = (estilo===3 ? 4 : 3)*p, desl = (t*12*p) % passo;
+    for (let yy = y + desl; yy < y + alt; yy += passo) hx.fillRect(x, yy, w, estilo===3 ? 2*p : p);
+    if (estilo === 1){ hx.save(); hx.globalCompositeOperation = 'lighter'; hx.globalAlpha = 0.45 + 0.1*Math.sin(t*2); hx.drawImage(grade, x, y, w, alt); hx.restore(); }   // malha: grade so no rosto e corpo
+  }
+  // pensando: faixa de escaneamento passando pelo busto
+  const proc = document.getElementById('proc');
+  if (estado === 'pensando'){ const sy = y + alt*(0.08 + 0.84*(0.5 + 0.5*Math.sin(t*1.8)));
+    hx.save(); hx.beginPath(); hx.rect(x, sy - 22*p, w, 44*p); hx.clip(); hx.globalCompositeOperation = 'lighter'; hx.globalAlpha = 0.55; hx.drawImage(quadro, x, y, w, alt); hx.restore();
+    hx.save(); hx.beginPath(); hx.rect(x, sy - 1*p, w, 2*p); hx.clip(); hx.globalCompositeOperation = 'lighter'; hx.globalAlpha = 1; hx.drawImage(quadro, x, y, w, alt); hx.drawImage(quadro, x, y, w, alt); hx.restore();
+    proc.style.opacity = 0.9; proc.textContent = 'PROCESSANDO' + '.'.repeat(1 + Math.floor(t*3)%3); proc.style.left = (innerWidth/2 + w/p*0.3) + 'px'; proc.style.top = (sy/p - 8) + 'px';
+  } else proc.style.opacity = 0;
+  // apaga as bordas do recorte (fica so o busto flutuando)
+  hx.globalCompositeOperation = 'destination-in'; hx.globalAlpha = 1; hx.drawImage(mascara, x, y, w, alt); hx.globalCompositeOperation = 'source-over';
+  if (NOTAS_CAIXA) apagaPertoDasNotas(W, H, p);
+  requestAnimationFrame(anima);
+}
+// o ombro do busto nao passa por cima das notas: o busto some aos poucos (de lado e de cima) perto do cartao
+const sombra = document.createElement('canvas'), sx = sombra.getContext('2d');
+function apagaPertoDasNotas(W, H, p){
+  const {x: nx, y: ny} = NOTAS_CAIXA, ini = nx - 90*p, fim = nx - 12*p, topo = ny - 50*p;
+  if (sombra.width !== W || sombra.height !== H){ sombra.width = W; sombra.height = H; }
+  sx.globalCompositeOperation = 'source-over'; sx.clearRect(0, 0, W, H);
+  const gh = sx.createLinearGradient(ini, 0, fim, 0); gh.addColorStop(0, 'rgba(0,0,0,0)'); gh.addColorStop(1, 'rgba(0,0,0,1)');
+  sx.fillStyle = gh; sx.fillRect(ini, topo, W - ini, H - topo);
+  sx.globalCompositeOperation = 'destination-in';
+  const gv = sx.createLinearGradient(0, topo, 0, ny); gv.addColorStop(0, 'rgba(0,0,0,0)'); gv.addColorStop(1, 'rgba(0,0,0,1)');
+  sx.fillStyle = gv; sx.fillRect(ini, topo, W - ini, H - topo);
+  hx.globalCompositeOperation = 'destination-out'; hx.drawImage(sombra, 0, 0); hx.globalCompositeOperation = 'source-over';
+}
+</script></body></html>

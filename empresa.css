@@ -214,8 +214,11 @@ html[data-tema="claro"] .button.primary svg,html[data-tema="claro"] .gx-b.p svg,
 /* campos: ícone do calendário e setas visíveis */
 html[data-tema="claro"] input,html[data-tema="claro"] select,html[data-tema="claro"] textarea{color-scheme:light}
 /* Início: o 3D foi feito para fundo escuro, então ganha um palco marinho */
-html[data-tema="claro"] .page-content canvas{background:none;filter:var(--emp-3d,none)}
+html[data-tema="claro"] .page-content canvas{background:none;filter:brightness(.55) saturate(2.2) contrast(1.4) drop-shadow(0 6px 14px rgba(37,99,235,.25))} /* 3D no claro: opção B (azul mais forte), 13/12 */
 
 /* Soldado (PC): atalho para o painel do assistente de voz */
 .emp-soldado{text-decoration:none;grid-column:1/-1;order:-1}
 .emp-soldado i{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font:700 12px/1 system-ui;font-style:normal;color:#06202c;background:radial-gradient(circle at 38% 30%,#a6ecff,#1c8bb8 55%,#0a2a3c);box-shadow:0 0 10px rgba(34,211,238,.7)}
+
+/* Início no PC: holograma do Soldado no lugar do logo 3D (13/12, pedido do Arnold) */
+.emp-holo{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:50%;background:transparent}
