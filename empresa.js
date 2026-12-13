@@ -89,7 +89,7 @@ var esperaClaro=0;function pedirClaro(){if(tema!=='claro'||esperaClaro)return;es
 try{new MutationObserver(function(ms){for(var i=0;i<ms.length;i++)for(var j=0;j<ms[i].addedNodes.length;j++){var nd=ms[i].addedNodes[j];if((nd.tagName==='STYLE'&&nd.id!==CLARO_ID)||nd.tagName==='LINK'){pedirClaro();return}}}).observe(document.documentElement,{childList:true,subtree:true})}catch(e){}
 addEventListener('load',pedirClaro);
 var tema=temaInicial();
-function aplicarTema(t){tema=t;document.documentElement.setAttribute('data-tema',t);if(t==='claro')pedirClaro();
+function aplicarTema(t){tema=t;document.documentElement.setAttribute('data-tema',t);setTimeout(function(){try{holoInicio()}catch(e){}},0);if(t==='claro')pedirClaro();
  var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='claro'?'#EEF4FF':'#050B1F');
  var bs=document.querySelectorAll('[data-emp-tema]');for(var i=0;i<bs.length;i++){bs[i].setAttribute('aria-label',t==='claro'?'Trocar para o tema escuro':'Trocar para o tema claro');var r=bs[i].querySelector('.r');if(r)r.textContent=t==='claro'?'claro':'escuro'}}
 function trocarTema(){var t=tema==='claro'?'escuro':'claro';try{localStorage.setItem(CHAVE,t)}catch(e){}aplicarTema(t)}
@@ -314,11 +314,13 @@ addEventListener('hashchange',doHash);addEventListener('popstate',doHash);
 
 
 /* Início no PC: troca o logo 3D pelo holograma do Soldado (soldado/index.html?limpo). No celular fica o 3D (o holograma pesa ~6 MB). */
-function holoInicio(){if(!PC_SOLDADO||atual||velhaAtiva!=='overview')return;if(document.querySelector('.page-content .emp-holo'))return;
+function holoInicio(){var ja=document.querySelector('.page-content .emp-holo'),claro=document.documentElement.dataset.tema==='claro';
+ if(ja&&claro){var c0=document.querySelector('.page-content canvas[data-emp-holo]');if(c0){c0.style.visibility='';delete c0.dataset.empHolo}ja.remove();return}
+ if(!PC_SOLDADO||claro||atual||velhaAtiva!=='overview'||ja)return; /* holograma só no tema escuro (no claro o fundo dele vira um retângulo) */
  var cv=null,cs=document.querySelectorAll('.page-content canvas');for(var i=0;i<cs.length;i++){var q=cs[i].getBoundingClientRect();if(q.width>300&&Math.abs(q.width-q.height)<80){cv=cs[i];break}}if(!cv)return;
  cv.dataset.empHolo='1';var pai=cv.parentNode;if(getComputedStyle(pai).position==='static')pai.style.position='relative';
- var f=document.createElement('iframe');f.className='emp-holo';f.title='Soldado';f.loading='lazy';f.src='./soldado/index.html?limpo';
- cv.style.visibility='hidden';pai.appendChild(f)}
+ var f=document.createElement('iframe');f.className='emp-holo';f.title='Soldado';f.loading='lazy';f.src='./soldado/index.html?limpo&embed';
+ cv.style.visibility='hidden';cv.dataset.empHolo='1';pai.appendChild(f)}
 /* ---------- liga quando o app terminar de montar (depois do cadeado) ---------- */
 var obsVelho=null;
 function ligar(){

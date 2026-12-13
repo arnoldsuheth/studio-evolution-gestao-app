@@ -17,8 +17,10 @@
   #barra .vao{width:1.2%}
   #barra button.on{color:#d8f3ff;border-color:rgba(140,210,245,.8);background:rgba(25,60,85,.75)}
   .limpo #topo,.limpo #barra{display:none}
+  /* ?embed (Gestão): sem fundo, sem círculo e sem anéis; só o holograma */
+  html.embed,html.embed body{background:transparent!important}html.embed #fundo,html.embed #proc,html.embed #fala,html.embed #credito{display:none!important}
   #credito{position:fixed;right:12px;bottom:6px;color:#2a3038;font:10px 'Segoe UI'}
-</style></head><body>
+</style></head><body><script>if(/embed/.test(location.search))document.documentElement.classList.add('embed')</script>
 <canvas id="fundo"></canvas>
 <canvas id="holo"></canvas>
 <div id="topo">SOLDADO // <span id="estado">ONLINE</span></div>
@@ -71,7 +73,7 @@ im.onload = ()=>{
   const d = BD = bx.getImageData(0, 0, IW, IH).data;
   const c = (x,y)=>{ const i = (y*IW + x)*4; return [d[i], d[i+1], d[i+2]]; };
   const k = [c(5,5), c(IW-6,5), c(5,IH-6), c(IW-6,IH-6)].reduce((a,b)=>a.map((v,i)=>v+b[i]/4), [0,0,0]).map(Math.round);
-  corFundo = `rgb(${k})`; document.body.style.background = corFundo;
+  corFundo = `rgb(${k})`; if(!/embed/.test(location.search)) document.body.style.background = corFundo;
   // mascara: apaga so as beiradas do recorte (o fundo da imagem ja e escuro como a pagina)
   // laterais e topo bem esfumados (em tela larga a borda da imagem nao pode aparecer); embaixo, menos (ombros)
   const m = mascara.getContext('2d'), BL = Math.round(IW*0.2), BT = Math.round(IH*0.12), BB = 90; m.fillStyle = '#000'; m.fillRect(0, 0, IW, IH); m.globalCompositeOperation = 'destination-out';
