@@ -17,6 +17,9 @@ const ic=(n,c='')=>'<svg class="gx-i '+c+'" viewBox="0 0 24 24" aria-hidden="tru
 const FORM='https://arnoldsuheth.github.io/studio-evolution-formulario/index.html';
 let D={clients:[],projects:[],payments:[],tasks:[]},aba='andamento',busca='',aberto=null,gav={};
 /* ---------- textos padrão (iguais para todos; a saudação muda pelo horário) ---------- */
+/* último dia do mês grátis (ex.: começou 19/11, termina 18/12) */
+function fimGratisISO(c){if(!c||!/^\d{4}-\d{2}-\d{2}$/.test(c.bonusStart||''))return '';const [a,m,dd]=c.bonusStart.split('-').map(Number),mm=m-1+(+c.bonusMonths||1),ult=new Date(a,mm+1,0).getDate(),d=new Date(a,mm,Math.min(dd,ult),12);d.setDate(d.getDate()-1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function fimGratis(c){const x=fimGratisISO(c);return x?x.slice(8,10)+'/'+x.slice(5,7):''}
 function T(passo,c,p){const n=nomeC(c.name).split(' ')[0],link=(p&&p.url)||'',G=ola()+', '+n+'! Tudo bem?';
  const assina='\n\nStudio Evolution Tech';
  /* 01/12 (Arnold): regra das 4 linhas: saudação, o que é, link e 1 pergunta. A explicação fica dentro do app (tour). */
@@ -27,7 +30,8 @@ function T(passo,c,p){const n=nomeC(c.name).split(' ')[0],link=(p&&p.url)||'',G=
   contrato:`${G}\nQue bom que gostou! Segue em anexo o documento com valor, parcelas e datas.\nConfere e me diz se está tudo certo?`,
   senha:`${G}\nPagamento confirmado, obrigado! Seu app agora tem senha:\n${link}\nNo primeiro acesso, crie a senha e marque "Lembrar neste aparelho".`,
   manual:`${G}\nO passo a passo do app fica em Perfil > Como usar o app. Ficou alguma dúvida?`,
-  fimgratis:`${G}\nSeu mês grátis está terminando. Para continuar: Essencial R$${NB}39,90 (de R$${NB}59,90), Plus R$${NB}79,90, Pro R$${NB}129,90 ou Premium R$${NB}249,90, fidelidade de 6 meses.\nQual combina mais com você?`,
+  /* 16/12/2026 (Arnold): mensagem que fechou a mensalidade da Adriana vira o padrão do fim do mês grátis */
+  fimgratis:`${G}\nSeu mês de suporte grátis termina em ${fimGratis(c)||'breve'}. Se quiser continuar com o suporte (ajustes, dúvidas e atualizações do app), fica R$${NB}39,90 por mês. Quer continuar? Se não quiser, tudo bem: o app continua funcionando normalmente.\n\nBora fechar? 🤩`,
   boasvindas:`${G}\nBem-vinda ao plano mensal! Segue o contrato para assinar de graça pelo gov.br.\nQual o melhor dia do mês para o pagamento?`,
   parcela:`${G}\nPassando para lembrar que hoje vence a parcela do seu Life Trail. Qualquer coisa, estou por aqui!`,
   vence:`${G}\nPassando para lembrar que hoje vence a mensalidade do seu Life Trail. Qualquer coisa, estou por aqui!`,
@@ -40,7 +44,7 @@ function info(c){const bs=c.briefingsSent||{},pg=D.payments.filter(x=>x.data.cli
  const pago=pg.filter(x=>x.data.status==='Pago'),pend=pg.filter(x=>x.data.status!=='Pago').sort((a,b)=>(a.data.due||'').localeCompare(b.data.due||''));
  const mens=pg.filter(x=>x.data.type==='Mensalidade'),cria=pg.filter(x=>x.data.type!=='Mensalidade');
  const tk=t=>D.tasks.find(x=>x.data.clientId===c.id&&new RegExp(t,'i').test(x.data.name||''));
- const fg=tk('fim do m[eê]s gr[aá]tis');const bonusFim=c.bonusStart?addD(c.bonusStart,30*(c.bonusMonths||1)):'';
+ const fg=tk('fim do m[eê]s gr[aá]tis');const bonusFim=fimGratisISO(c); /* 16/12/2026: mesma conta da mensagem (último dia do mês grátis) */
  const passos=[
   {g:1,k:'form',t:'Formulário de clique',feito:bs[1]},
   {g:1,k:'teste',t:'Teste de 3 dias',feito:bs[2]||c.previewSentAt||c.testApprovedAt||pago.length?(bs[2]||c.previewSentAt||'ok'):''},
